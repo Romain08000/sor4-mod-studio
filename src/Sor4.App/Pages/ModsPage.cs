@@ -33,7 +33,7 @@ public sealed class ModsPage : UserControl, IRefreshable, IShotStep
 
         // --- Bibliothèque ---
         var libRoot = Ui.Stack(
-            Ui.Muted("Vos mods installés. Un seul mod qui remplace « bigfile » peut être actif à la fois ; les autres (textures, bots…) se combinent s'ils ne touchent pas aux mêmes fichiers."),
+            Ui.Muted("Vos mods installés. Plusieurs mods peuvent être actifs ensemble, même s'ils changent tous les données du jeu : le logiciel réunit leurs changements et vous signale les désaccords."),
             Ui.Row(
                 Ui.Button("📦 Importer une archive…", async (_, _) => await PickArchiveAsync()),
                 Ui.Button("🌐 Ouvrir Nexus Mods", (_, _) => Open(NexusMods.GameUrl))),
@@ -95,6 +95,8 @@ public sealed class ModsPage : UserControl, IRefreshable, IShotStep
             _library.Children.Add(Ui.Empty("🥡", "Aucun mod pour l'instant. Parcourez le catalogue GameBanana ou importez une archive !"));
             return;
         }
+        var dataMods = studio.State.ActiveMods.Where(a => a.HasBigfile).ToList();
+        string NameOf(ActiveModRecord a) => studio.Mods.Get(a.Id)?.Name ?? a.Id;
         foreach (var m in mods)
         {
             bool active = studio.IsActive(m.Id);
@@ -121,14 +123,18 @@ public sealed class ModsPage : UserControl, IRefreshable, IShotStep
                 panel.Children.Add(Ui.Text($"⚠️ Importé pour la version {m.GameBuildAtImport}, votre jeu est en version {studio.Game.BuildId}.", 13, null, Ui.Res("Orange")));
             if (m.HasBigfile && !active)
             {
-                var other = studio.State.ActiveMods.FirstOrDefault(a => a.HasBigfile);
-                if (other != null) panel.Children.Add(Ui.Muted("Activer ce mod désactivera « " + (studio.Mods.Get(other.Id)?.Name ?? other.Id) + " » (un seul bigfile à la fois)."));
+                if (dataMods.Count > 0) panel.Children.Add(Ui.Muted("Mods déjà actifs sur les données du jeu : " + string.Join(", ", dataMods.Select(a => "« " + NameOf(a) + " »")) + ". À l'activation, vous pourrez combiner ou remplacer."));
             }
+            bool combined = active && m.HasBigfile && dataMods.Count > 1, first = combined && dataMods[^1].Id == m.Id;
+            if (combined)
+                panel.Children.Add(Ui.Text(first ? "🧩 Combiné • ⭐ prioritaire : ses valeurs l'emportent en cas de désaccord" : "🧩 Combiné avec les autres mods actifs", 13, FontWeights.SemiBold));
             var id = m.Id;
             panel.Children.Add(Ui.Row(
                 active
                     ? Ui.Button("⏸️ Désactiver", async (_, _) => await Act("Désactivation…", p => studio.DeactivateMod(id, p)))
                     : Ui.Button("▶️ Activer", async (_, _) => await ActivateAsync(m)),
+                combined && !first ? Ui.Button("⭐ Rendre prioritaire", async (_, _) => await Act("Nouvelle combinaison…", _ => studio.MakePriority(id))) : new Border(),
+                combined ? Ui.Button("🧩 Voir la combinaison", async (_, _) => await ShowMergeAsync()) : new Border(),
                 m.IsTextureMod ? Ui.Button("🎯 Remplace quel personnage ?", async (_, _) => await ChooseTargetAsync(m)) : new Border(),
                 m.IsTextureMod ? Ui.Button("📋 Rapport", (_, _) => ShowTextureReport(m)) : new Border(),
                 Ui.Button("🗑️ Désinstaller", async (_, _) =>
@@ -151,7 +157,27 @@ public sealed class ModsPage : UserControl, IRefreshable, IShotStep
     private async Task ActivateAsync(ModInfo m)
     {
         var studio = Services.Studio!;
-        if (m.HasBigfile)
+        bool combine = false;
+        var others = studio.State.ActiveMods.Where(a => a.HasBigfile && a.Id != m.Id).Select(a => studio.Mods.Get(a.Id)?.Name ?? a.Id).ToList();
+        if (m.HasBigfile && others.Count > 0)
+        {
+            string names = string.Join(", ", others.Select(n => "« " + n + " »"));
+            string? refusal = null;
+            if (!await MainWindow.Instance.RunBusy("Vérification des mods…", _ => Task.Run(() => refusal = studio.CombineRefusal(m.Id)))) return;
+            if (refusal != null)
+            {
+                if (!MainWindow.Confirm($"{refusal}\n\nActiver « {m.Name} » à la place de {names} ?")) return;
+            }
+            else
+            {
+                string? choice = ThemedDialog.Choose($"« {m.Name} » change les données du jeu, comme {names}.\n\nCombiner garde les changements de tous ces mods. " +
+                    "S'ils ne sont pas d'accord sur une valeur, c'est le dernier activé qui l'emporte (modifiable ensuite).",
+                    new[] { ("🧩 Combiner avec " + names, "combiner"), ("🔁 Remplacer " + names, "remplacer") }, "combiner");
+                if (choice == null) return;
+                combine = choice == "combiner";
+            }
+        }
+        else if (m.HasBigfile)
         {
             ModCompatibility? compat = null;
             await MainWindow.Instance.RunBusy("Vérification du mod…", _ => Task.Run(() =>
@@ -159,11 +185,40 @@ public sealed class ModsPage : UserControl, IRefreshable, IShotStep
             if (compat == null) return;
             if (!compat.LooksCompatible && !MainWindow.Confirm(compat.Describe() + "\n\nActiver quand même ?")) return;
         }
-        await Act("Activation de « " + m.Name + " »…", p => studio.ActivateMod(m.Id, p));
+        await Act("Activation de « " + m.Name + " »…", p => studio.ActivateMod(m.Id, p, combine));
         if (!studio.IsActive(m.Id)) return;
+        if (combine) await ShowMergeAsync();
         if (m.IsTextureMod && studio.LastTextureReport is { } tr && (tr.Conflicts.Count > 0 || tr.Warnings.Count > 0))
             ShowInstallWarnings(tr);
         MainWindow.Instance.SetStatus("Mod activé : " + m.Name + ". Cliquez sur « ▶ JOUER » dans l'Accueil !");
+    }
+
+    /// <summary>Ce que chaque mod apporte à la combinaison, et les désaccords tranchés.</summary>
+    private static async Task ShowMergeAsync()
+    {
+        MergeReport? r = null;
+        await MainWindow.Instance.RunBusy("Lecture de la combinaison…", _ => Task.Run(() => r = Services.Studio!.MergeReport()), "🧩");
+        if (r != null) MainWindow.ShowInfo(DescribeMerge(r));
+    }
+
+    private static string DescribeMerge(MergeReport r)
+    {
+        var lines = new List<string> { "🧩 Mods combinés :" };
+        lines.AddRange(r.Mods.Select(m => $" • {m.Name} : {m.Changed} élément(s) changé(s)" + (m.Added > 0 ? $", {m.Added} ajouté(s)" : "")));
+        lines.Add("");
+        if (r.MergedCleanly > 0) lines.Add($"✅ {r.MergedCleanly} élément(s) changé(s) par plusieurs mods, réunis sans désaccord.");
+        if (r.Conflicts.Count == 0) lines.Add("✅ Aucun désaccord entre ces mods.");
+        else
+        {
+            lines.Add($"⚠️ {r.Conflicts.Count} élément(s) où les mods ne sont pas d'accord. Le mod indiqué l'emporte :");
+            lines.AddRange(r.Conflicts.Take(12).Select(c => $" • {Sor4.Core.Tweaks.CharacterCatalog.DisplayName(c.Name)} ➜ {c.Winner}"));
+            if (r.Conflicts.Count > 12) lines.Add($" • … et {r.Conflicts.Count - 12} autre(s)");
+            lines.Add("");
+            lines.Add("Pour préférer un autre mod : « ⭐ Rendre prioritaire ».");
+        }
+        lines.Add("");
+        lines.Add("Deux mods peuvent être réunis sans désaccord et mal s'entendre en jeu : en cas de souci, désactivez-en un.");
+        return string.Join("\n", lines);
     }
 
     private static void ShowInstallWarnings(TextureInstallReport tr)

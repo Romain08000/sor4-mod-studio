@@ -105,7 +105,7 @@ SOR4ModStudio.sln
   - tout ce qui est sous `data/` ;
   - tout ce qui est sous `x64/`, ainsi que `SDL2.dll`, `SDL2_real.dll` et `SoR4Bots.ini` ;
   - le reste est ignoré, et les chemins en `..` sont refusés.
-- Un seul mod « bigfile » actif à la fois ; les autres mods se combinent s'ils ne remplacent pas les mêmes fichiers. La fusion par différences est prévue pour une phase suivante.
+- Plusieurs mods « bigfile » actifs : ils sont combinés (voir « Combinaison de mods »). Les autres mods cohabitent s'ils ne remplacent pas les mêmes fichiers.
 - Désactiver un mod restaure ses fichiers depuis les sauvegardes, puis réécrit le bigfile si nécessaire.
 
 ## Mods de textures (archives de PNG)
@@ -136,8 +136,18 @@ SOR4ModStudio.sln
   - Téléchargement : `HttpClient` en flux, avec suivi des redirections, progression et fichier `.part`.
 - **Nexus Mods** (sans Premium) : ouverture de la page, puis import manuel de l'archive (glisser-déposer accepté). Les liens `nxm://` viendront en phase 3.
 
-## Combinaison de mods (phase suivante)
-Chaque mod sera converti en **liste de modifications** par rapport au jeu d'origine : entrée par entrée, puis champ par champ grâce à `ProtoTree`. Ces listes seront ensuite fusionnées en signalant les conflits.
+## Combinaison de mods (0.3.6)
+
+`Mods/BigfileMerger.cs` fait une fusion à trois voies : jeu d'origine, résultat en cours, mod suivant.
+
+- **Ressource** : repérée par type, nom et rang (le jeu contient des doublons). Changée par un seul mod, elle est reprise telle quelle ; changée par plusieurs, elle est fusionnée champ par champ sur l'arbre protobuf.
+- **Faux changements** : les outils de mods retirent les valeurs vides et changent l'ordre des champs. La comparaison se fait sur une forme normalisée qui ignore les deux.
+- **Listes** : plus longue suite commune avec l'origine ; ajouts, retraits et modifications des deux côtés sont gardés.
+- **Désaccord** : le dernier mod de `State.ActiveMods` l'emporte, et `MergeReport` le note. `ModStudio.MakePriority` change l'ordre.
+- **Refus** : un mod à qui il manque des ressources du jeu d'origine vient d'une autre version (`BigfileMerger.Refusal`).
+- **Origine** : référence importée, sinon sauvegarde. Si le build est connu et que la sauvegarde ne correspond pas, une copie authentique est cherchée dans `data` (lecture seule) et doublée dans `origine/`.
+- **Copie gardée** : dossier `fusion/`, clé calculée sur l'origine, les mods, leur ordre et `BigfileMerger.Revision` (à augmenter si le résultat change).
+- La combinaison est préparée avant toute écriture dans le jeu.
 
 ## Menu principal : « HISTOIRE PERSO » et « NIVEAUX PERSO » (0.1.49)
 - **Données** (`StoryCampaign.Write`, `StoryMenu.Apply`) : l'histoire perso est écrite dans la **campagne n° 2** de `MetaGameConfigData` (champ 14, 3e occurrence) ; les campagnes 0 (histoire d'origine) et 1 (boss) restent identiques à l'octet. Moins de 12 chapitres : complétée par les chapitres d'origine de même rang (`PadWithOrigin`). Les libellés `JOIN` / `QUIT_ONLINE_SESSION` deviennent « HISTOIRE PERSO » / « NIVEAUX PERSO », les titres des chapitres vont dans `DBG_STAGE{n}` et `CHALLENGE_NAME_2_{i}`, et le bloc `gui_main_menu_screen` est resserré (5 valeurs, seulement si le fichier est celui attendu).

@@ -141,7 +141,12 @@ Chaque mod affiche son nom, ce qu'il contient (bigfile, textures, fichiers à c�
 - 🟢 indique un mod actif, ⚪ un mod inactif.
 
 Règles à connaître :
-- **Un seul mod « bigfile » à la fois.** La plupart des gros mods (nouveaux personnages, rééquilibrages…) remplacent le fichier `bigfile`. Si vous en activez un deuxième, le premier est désactivé automatiquement.
+- **Combiner des mods** (0.3.6). Beaucoup de gros mods (rééquilibrages, boss jouables…) changent les données du jeu. Quand vous en activez un deuxième, choisissez :
+  - **🧩 Combiner** : les changements des deux mods sont réunis. Un bilan indique ce que chacun apporte et les éléments où ils ne sont pas d'accord ; le dernier activé l'emporte.
+  - **🔁 Remplacer** : l'ancien mod est désactivé.
+- **⭐ Rendre prioritaire** donne le dernier mot à un autre mod ; **🧩 Voir la combinaison** réaffiche le bilan.
+- Un mod prévu pour une autre version du jeu ne peut pas être combiné : le logiciel l'explique et propose de l'activer seul.
+- Deux mods réunis sans désaccord peuvent quand même mal s'entendre en jeu. En cas de souci, désactivez-en un.
 - Les mods qui ne touchent pas aux mêmes fichiers (textures, musiques, Rage Bots…) peuvent être actifs ensemble.
 - ⚠️ Si un mod a été importé pour une autre version du jeu, un avertissement s'affiche. Le mod peut alors mal fonctionner après une mise à jour du jeu.
 - Si le bigfile d'un mod semble incompatible avec votre jeu, le logiciel vous prévient avant de l'activer.
@@ -472,7 +477,7 @@ Ouvrez **🎛️ Réglages**. La page a quatre onglets : **🎮 Jeu** (armes, vi
 
 ### 14.6 Appliquer 💾
 Cliquez sur **💾 Appliquer**. Le logiciel :
-1. part du jeu d'origine, ou du mod « bigfile » actif ;
+1. part du jeu d'origine, du mod « bigfile » actif, ou de la combinaison des mods actifs ;
 2. applique vos réglages ;
 3. écrit le fichier, puis le relit pour vérifier.
 
@@ -552,6 +557,5 @@ L'IA ne touche jamais aux règles du jeu : les ennemis, étapes, objets et boss 
 ## 16. Ce que le logiciel ne fait pas encore
 - Demander « Reprendre ? » dans le jeu en Survie (la reprise est automatique pour l'instant).
 - Ajouter un vrai nouveau mode au menu du jeu (la Survie personnalisée remplace la Survie d'origine tant qu'elle est choisie).
-- Combiner deux mods qui remplacent tous les deux le `bigfile`.
 - Ouvrir directement les liens « Mod Manager Download » de Nexus Mods.
 - Créer un personnage entièrement nouveau, avec son nom et ses coups (pour l'instant : nouvelle apparence d'une tenue).

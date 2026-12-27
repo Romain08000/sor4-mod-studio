@@ -29,7 +29,7 @@ Le clonage de personnage (phase 5) permettra à deux joueurs qui prennent le mê
 - Reprise du niveau perdu en Survie, sans modifier `SOR4.exe` ni les fichiers de Rage Bots :
   - **v1 (automatique)** : pendant la partie, l'appli surveille le jeu ; quand le dernier joueur perd sa dernière vie, elle lui rend des vies et des étoiles (curseurs « Vies rendues », par défaut 3, « Étoiles rendues », par défaut 1, nombre de reprises par partie, illimité par défaut). Même niveau, bonus conservés. Notification Windows.
   - **v2 (question dans le jeu)** : afficher « Reprendre ? » dans le jeu au lieu de reprendre automatiquement (demandé par l'utilisateur, après validation de la v1).
-- **Combinaison de plusieurs mods « bigfile »** : en v0.1, un seul est actif à la fois. Prochaine étape : calculer les différences de chaque mod par rapport au jeu d'origine (entrée par entrée, puis champ par champ grâce à l'arbre protobuf), puis les fusionner en signalant les conflits.
+- **Combinaison de plusieurs mods « bigfile »** : ✅ fait (0.3.6), vu en jeu avec un rééquilibrage et un mod de boss jouables. Fusion champ par champ par rapport au jeu d'origine, désaccords signalés, priorité au choix.
 - Clonage de personnage (phase 5) : dupliquer une entrée `CharacterData` pour qu'un deuxième joueur ait ses propres réglages.
 - Validation sous Windows et en jeu de toutes les fonctions v0.1.
 - Mods de textures : vérifier en jeu qu'une texture ajoutée en fin de `textures` (dimensions différentes de l'original) s'affiche correctement ; vérifier le thème sombre des listes, onglets et dialogues.

@@ -5,6 +5,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.3.6] - 2026-12-27
+
+### Ajouté
+- 🧩 **Combiner plusieurs mods qui changent les données du jeu** (par exemple un rééquilibrage et des boss jouables). À l'activation du second, le logiciel propose de combiner ou de remplacer. Chaque mod est comparé au jeu d'origine, et seuls ses vrais changements sont repris.
+- ⚖️ **Désaccords annoncés** : si deux mods changent la même valeur, le dernier activé l'emporte, et un bilan nomme les éléments concernés. « ⭐ Rendre prioritaire » inverse le choix, « 🧩 Voir la combinaison » réaffiche le bilan.
+- 🛑 Un mod prévu pour une autre version du jeu n'est pas combiné ; la raison est affichée avant toute modification.
+
+### Corrigé
+- Si le jeu était déjà modifié avant l'installation du logiciel, une copie d'origine authentique laissée dans `data` par un autre outil sert de point de comparaison. Elle est seulement lue.
+
 ## [0.3.5] - 2026-12-27
 
 ### Ajouté

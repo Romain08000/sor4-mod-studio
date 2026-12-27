@@ -52,7 +52,7 @@ public sealed class TextureInstallReport
 
 public sealed class StudioState
 {
-    /// <summary>Mods actifs (un seul peut contenir un bigfile en v0.1).</summary>
+    /// <summary>Mods actifs, dans l'ordre d'activation (le dernier est prioritaire).</summary>
     public List<ActiveModRecord> ActiveMods { get; set; } = new();
     public TweakSettings Settings { get; set; } = new();
     public BaseChoice Base { get; set; } = BaseChoice.SavedBackup;
@@ -164,14 +164,101 @@ public sealed class ModStudio
     /// <summary>Fichier bigfile de base : mod actif, sinon jeu d'origine (si choisi), sinon sauvegarde, sinon fichier actuel.</summary>
     public string BaseBigfilePath()
     {
-        if (State.ActiveMods.FirstOrDefault(m => m.HasBigfile) is { } active)
-        {
-            var mod = Mods.Get(active.Id);
-            var f = mod?.Files.FirstOrDefault(x => x.Kind == ModFileKind.Bigfile);
-            if (mod != null && f != null) return Mods.FilePath(mod.Id, f.GameRelativePath);
-        }
+        var mods = BigfileMods(State.ActiveMods.Select(m => m.Id));
+        if (mods.Count == 1) return mods[0].Path;
+        if (mods.Count > 1) return MergedBigfile(mods);
         if (State.Base == BaseChoice.Vanilla && Backups.GetVanillaBigfilePath(Game) is { } v) return v;
         return Backups.GetBackupPath(Game, BigfileRel) ?? Game.BigfilePath;
+    }
+
+    /// <summary>Mods de la liste qui contiennent un bigfile, dans l'ordre donné (le dernier est prioritaire).</summary>
+    private List<(string Name, string Path, string Sha)> BigfileMods(IEnumerable<string> ids)
+    {
+        var list = new List<(string, string, string)>();
+        foreach (var id in ids)
+            if (Mods.Get(id) is { } mod && mod.Files.FirstOrDefault(x => x.Kind == ModFileKind.Bigfile) is { } f)
+                list.Add((mod.Name, Mods.FilePath(mod.Id, f.GameRelativePath), f.Sha256));
+        return list;
+    }
+
+    /// <summary>
+    /// Jeu d'origine auquel les mods sont comparés pour les combiner ; null si on n'en a pas de copie sûre (avec un fichier
+    /// déjà modifié, les changements d'un autre outil passeraient pour l'origine).
+    /// </summary>
+    private string? OriginForMerge()
+    {
+        if (Backups.GetVanillaBigfilePath(Game) is { } v) return v;
+        string path = Backups.GetBackupPath(Game, BigfileRel) ?? Game.BigfilePath;
+        var known = KnownBuilds.VanillaBigfile(Game.BuildId);
+        if (known == null || known.Sha256 == FileHash.Sha256File(path)) return path;
+        // Sauvegarde faite sur un jeu déjà modifié : une copie authentique a pu être laissée dans data\ par un autre outil.
+        // On en garde un double chez nous ; le dossier du jeu est seulement lu.
+        string kept = Path.Combine(Paths.Root, "origine", known.Sha256[..16] + ".bigfile");
+        if (File.Exists(kept) && FileHash.Sha256File(kept) == known.Sha256) return kept;
+        if (Backups.FindVanillaCandidates(Game).FirstOrDefault(c => c.Verified && c.Readable) is not { } found) return null;
+        Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
+        AtomicFile.Copy(found.Path, kept, found.Sha256);
+        return kept;
+    }
+
+    private readonly object _mergeLock = new();
+
+    /// <summary>Bigfile combiné, gardé dans le dossier « fusion » tant que les mods et leur ordre ne changent pas.</summary>
+    private string MergedBigfile(List<(string Name, string Path, string Sha)> mods)
+    {
+        string origin = OriginForMerge() ?? throw new InvalidOperationException(NoOrigin);
+        lock (_mergeLock)
+        {
+            string key = FileHash.Sha256(System.Text.Encoding.UTF8.GetBytes(
+                BigfileMerger.Revision + "|" + FileHash.Sha256File(origin) + "|" + string.Join("|", mods.Select(m => m.Name + ":" + m.Sha))))[..24];
+            string dir = Path.Combine(Paths.Root, "fusion"), file = Path.Combine(dir, key + ".bigfile"), info = Path.Combine(dir, key + ".json");
+            if (File.Exists(file) && File.Exists(info)) return file;
+            var (bf, report) = BigfileMerger.Merge(Bigfile.Load(origin), mods.Select(m => (m.Name, Bigfile.Load(m.Path))).ToList());
+            Directory.CreateDirectory(dir);
+            foreach (var old in Directory.GetFiles(dir)) File.Delete(old);
+            AtomicFile.WriteAllBytes(file, bf.ToCompressed());
+            File.WriteAllText(info, JsonSerializer.Serialize(report, Json));
+            return file;
+        }
+    }
+
+    private const string NoOrigin = "Pour combiner des mods, il faut une copie du jeu d'origine : faites « Vérifier l'intégrité des fichiers » " +
+                                    "dans Steam, puis relancez SOR4 Mod Studio.";
+
+    /// <summary>Compte rendu de la combinaison en cours, ou null si moins de deux mods « données du jeu » sont actifs.</summary>
+    public MergeReport? MergeReport()
+    {
+        var mods = BigfileMods(State.ActiveMods.Select(m => m.Id));
+        return mods.Count < 2 ? null
+            : JsonSerializer.Deserialize<MergeReport>(File.ReadAllText(Path.ChangeExtension(MergedBigfile(mods), ".json")), Json);
+    }
+
+    /// <summary>Raison pour laquelle ce mod ne peut pas s'ajouter à ceux déjà actifs, ou null.</summary>
+    public string? CombineRefusal(string modId)
+    {
+        if (OriginForMerge() is not { } path) return NoOrigin;
+        var origin = Bigfile.Load(path);
+        foreach (var m in BigfileMods(State.ActiveMods.Select(a => a.Id).Where(id => id != modId).Append(modId)))
+        {
+            string? why;
+            try { why = BigfileMerger.Refusal(origin, Bigfile.Load(m.Path)); }
+            catch (Exception ex) when (ex is InvalidDataException or IOException) { why = "ses données sont illisibles"; }
+            if (why != null) return $"« {m.Name} » ne peut pas être combiné : {why}.";
+        }
+        return null;
+    }
+
+    /// <summary>Rend un mod actif prioritaire : en cas de désaccord, ses valeurs l'emportent.</summary>
+    public void MakePriority(string modId)
+    {
+        EnsureNotRunning();
+        var rec = State.ActiveMods.FirstOrDefault(m => m.Id == modId);
+        if (rec == null || State.ActiveMods[^1] == rec) return;
+        var before = State.ActiveMods.ToList();
+        State.ActiveMods.Remove(rec);
+        State.ActiveMods.Add(rec);
+        try { ApplySettings(State.Settings); }
+        catch { State.ActiveMods = before; throw; }
     }
 
     public Bigfile LoadBase() => Bigfile.Load(BaseBigfilePath());
@@ -296,11 +383,12 @@ public sealed class ModStudio
     }
 
     /// <summary>
-    /// Active un mod. S'il contient un bigfile, l'éventuel autre mod « bigfile » est désactivé (un seul à la fois en v0.1).
+    /// Active un mod. S'il contient un bigfile, il est combiné avec ceux déjà actifs (il devient prioritaire), ou les remplace
+    /// si <paramref name="combine"/> est faux.
     /// Les mods actifs qui remplacent les mêmes fichiers sont aussi désactivés. Les mods d'images (textures) se combinent
     /// entre eux ; ils sont incompatibles avec un mod qui remplace en entier texture_table* ou textures*.
     /// </summary>
-    public ModInfo ActivateMod(string modId, IProgress<double>? progress = null)
+    public ModInfo ActivateMod(string modId, IProgress<double>? progress = null, bool combine = true)
     {
         EnsureNotRunning();
         var mod = Mods.Get(modId) ?? throw new InvalidOperationException("Mod introuvable dans la bibliothèque.");
@@ -311,9 +399,15 @@ public sealed class ModStudio
         var paths = mod.Files.Select(f => f.GameRelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
         bool modReplacesTextureFiles = paths.Any(IsTextureGameFile);
         bool rebuild = modTextures;
+        if (mod.HasBigfile && combine)
+        {
+            // Combinaison préparée avant de toucher au jeu : si elle échoue, rien n'a changé.
+            var together = BigfileMods(State.ActiveMods.Select(m => m.Id).Where(id => id != mod.Id).Append(mod.Id));
+            if (together.Count > 1) { Backups.EnsureBackup(Game, BigfileRel); MergedBigfile(together); }
+        }
         foreach (var other in State.ActiveMods.ToList())
         {
-            if (other.Id == mod.Id || (mod.HasBigfile && other.HasBigfile) || other.Files.Any(paths.Contains)
+            if (other.Id == mod.Id || (mod.HasBigfile && other.HasBigfile && !combine) || other.Files.Any(paths.Contains)
                 || (modTextures && other.Files.Any(IsTextureGameFile)) || (modReplacesTextureFiles && other.HasTextures))
             {
                 rebuild |= other.HasTextures;
@@ -357,7 +451,16 @@ public sealed class ModStudio
             }
         }
         if (mod.Files.Count > 0 && (mod.HasBigfile || State.LastWritten.ContainsKey(BigfileRel) || !State.Settings.IsNeutral))
-            ApplySettings(State.Settings); // bigfile de base (celui du mod s'il en a un) + réglages
+        {
+            try { ApplySettings(State.Settings); } // bigfile de base (celui du mod, ou la combinaison) + réglages
+            catch when (mod.HasBigfile && State.ActiveMods.Count(m => m.HasBigfile) > 1)
+            {
+                // La combinaison ne supporte pas les réglages : le mod ajouté est retiré, les autres restent en place.
+                DeactivateModCore(record);
+                if (record.HasTextures) RebuildTextures();
+                throw;
+            }
+        }
         return mod;
     }
 
