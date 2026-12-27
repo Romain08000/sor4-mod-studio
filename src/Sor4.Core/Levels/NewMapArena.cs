@@ -401,7 +401,7 @@ public static partial class NewMapBuilder
         if (s.Seed == 0) s.Seed = StableHash(id);
         ValidateArena(s);
         foreach (var (name, type) in MapEffects.PlacedDeps(s))
-            if (bf.Find(type, name) == null) throw new InvalidDataException(type == "HazardData"
+            if (bf.Find(type, name) == null) throw new InvalidDataException(type != "PickupData"
                 ? "Piège absent de votre jeu (il vient peut-être d'un contenu téléchargeable) : " + name
                 : "Objet à ramasser absent du jeu : " + name);
         string tplPath = ArenaTemplate(bf, s.Arena!);

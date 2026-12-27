@@ -270,6 +270,8 @@ Un niveau se joue sur une **carte entièrement neuve** : rien n'est repris des n
        ![Encadrer et écrire la demande](images/capture-retouche.png)
        ![L'avant et l'après](images/capture-retouche-avant-apres.png)
 
+     - **Éléments du jeu** (0.3.5, liste « Ajouter ») : boule de démolition, boule à étoiles, boule de pierre, liane à frapper. Choisissez, cliquez dans une zone de combat ⚔️, puis faites glisser pour ajuster ; clic droit pour retirer. Six au plus par zone. La liane libère un rocher qui tombe à côté, vers le centre de la zone, et renverse tout le monde, vous compris.
+     - **Arènes de Survie** (0.3.5) : le même éditeur s'ouvre depuis Survie ➜ Mes arènes ➜ Modifier, sous l'aperçu. La boule de démolition n'y est pas proposée. Après « Valider », enregistrez l'arène.
      ![L'éditeur visuel](images/capture-editeur-visuel.png)
    - **🎞️ Animations** (sous les curseurs) : ce sont les animations du jeu lui-même, posées sur votre carte.
      - **Ambiance** sur toute la carte : 🌧️ pluie (celle du niveau 3), 🍂 feuilles au vent, 🌸 pétales au vent (niveau 6), ✨ poussière dans l'air.

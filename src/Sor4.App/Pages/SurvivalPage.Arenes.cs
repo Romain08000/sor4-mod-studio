@@ -383,6 +383,16 @@ public sealed partial class SurvivalPage
         panel.Children.Add(Ui.Row(file, game, drawn));
         panel.Children.Add(pieces);
         panel.Children.Add(preview); panel.Children.Add(info);
+        var visual = Ui.Button("🖱️ Éditeur visuel : placer objets, pièges et éléments du jeu", (_, _) =>
+        {
+            var img = ArenaImage(spec); var edited = img;
+            if (!VisualLevelEditor.Open(spec, ref edited, c => c)) return;
+            if (!ReferenceEquals(edited, img)) { _arenaImage = edited; if (spec.Source == NewMapSpec.SourceDrawn) spec.Source = NewMapSpec.SourceImage; }
+            Build();
+            MainWindow.Instance.SetStatus("Placement repris de l'éditeur visuel ✅ (pensez à enregistrer l'arène)");
+        });
+        AutomationProperties.SetName(visual, "Ouvrir l'éditeur visuel de l'arène");
+        panel.Children.Add(Ui.Row(visual));
 
         // Ambiance
         var amb = new ComboBox { Name = "AmbianceArene", Width = 300, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 8) };

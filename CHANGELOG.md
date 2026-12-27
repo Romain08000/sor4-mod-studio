@@ -5,6 +5,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.3.5] - 2026-12-27
+
+### Ajouté
+- 🪨 **Éléments du jeu dans l'éditeur visuel** (liste « Ajouter ») : boule de démolition, boule à étoiles, boule de pierre, et liane à frapper qui fait tomber un rocher. On choisit, on clique dans une zone de combat ; glisser pour déplacer, clic droit pour retirer. Six au plus par zone. Comme dans le jeu, ils touchent aussi bien les ennemis que le joueur.
+- 🏟️ **Éditeur visuel pour les arènes de Survie** (bouton sous l'aperçu de l'arène) : objets au sol, pièges, flammes et éléments du jeu se placent à la souris, et l'image peut y être retouchée. Seuls les éléments qui viennent d'une arène du jeu y sont proposés.
+
+### Corrigé
+- Un lance-flammes d'étape inscrit dans le fichier d'une arène était peint sans jamais tirer : il ne l'est plus.
+
 ## [0.3.4] - 2026-12-27
 
 ### Ajouté

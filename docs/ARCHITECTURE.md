@@ -235,6 +235,12 @@ Chaque mod sera converti en **liste de modifications** par rapport au jeu d'orig
 - Cloudflare (`AiClient.CloudflareDrawAsync`) : `POST accounts/{id}/ai/run/@cf/black-forest-labs/flux-2-klein-4b` en multipart (`prompt`, `width`, `height`, `seed`, `input_image_0`). Tronçons de 1 920 x 832, ou 1 920 x 1 408 en qualité haute (sans finition par morceaux).
 - Pas de zone masquée chez Cloudflare : le raccord est redessiné d'après une image de référence de 504 px au plus (`SeamEditPrompt`), et le simple fondu est gardé s'il se voit moins (`SeamVisibility`).
 
+## Éléments du jeu posés à la main (0.3.5)
+- `MapProps` : liste fermée de `BallData` (champ 17 du nœud) et `HazardData` (champ 16) qui portent leur propre dessin. `MapStop.Props` garde le type et un `MapSpot` ; liste vide par défaut, donc même fichier écrit qu'avant.
+- Rocher : le piège est invisible (`2=0`, `3=-1`) jusqu'à ce que la liane, un `DestroyableObjectData` à part (champ 11), lui envoie « Hit » par l'action 58 avec son numéro de nœud (à partir de 900). Posé seul, il n'apparaît jamais.
+- Écartés : arc électrique (sort de nulle part sans son câble), et tout piège relié à une dalle ou à un décor de sa carte d'origine.
+- Survie : `PropKind.Arena` limite aux éléments venus d'une arène du jeu ; `StopFlames` est vide dans une arène.
+
 ## Répartition des demandes d'IA (0.3.4)
 
 - `AiJob` (`Long`, `Short`) et `AiSettings.For(job)` : copie des réglages où Cloudflare remplace `ImageProvider` ou `TextProvider` selon `CloudflareImages` et `CloudflareTexts` (« jamais », « longues », « courtes », « toutes »). Les fournisseurs enregistrés restent l'IA habituelle.

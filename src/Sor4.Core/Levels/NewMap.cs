@@ -125,6 +125,8 @@ public sealed class MapStop
     /// profondeur (Depth). Null = place automatique.
     /// </summary>
     public MapSpot? EventSpot { get; set; }
+    /// <summary>Éléments de décor du jeu posés à la main : boules, rochers (0.3.5).</summary>
+    public List<MapProp> Props { get; set; } = new();
 
     public int Total => Enemies.Sum(e => Math.Max(0, e.Count));
 
@@ -136,6 +138,7 @@ public sealed class MapStop
         GroundItems = GroundItems, GroundLoot = GroundLoot, GroundItem = GroundItem, Trap = Trap, Traps = Traps,
         CrateSpots = CrateSpots?.Select(p => p.Clone()).ToList(), GroundSpots = GroundSpots?.Select(p => p.Clone()).ToList(),
         TrapSpots = TrapSpots?.Select(p => p.Clone()).ToList(), EventSpot = EventSpot?.Clone(),
+        Props = Props.Select(p => p.Clone()).ToList(),
     };
 }
 
@@ -1132,7 +1135,7 @@ public static partial class NewMapBuilder
             if (c.Pickup != null && bf.Find("PickupData", c.Pickup) == null) throw new InvalidDataException("Ravitaillement absent du jeu : " + c.Pickup);
         }
         foreach (var (name, type) in MapEffects.PlacedDeps(s))
-            if (bf.Find(type, name) == null) throw new InvalidDataException(type == "HazardData"
+            if (bf.Find(type, name) == null) throw new InvalidDataException(type != "PickupData"
                 ? "Piège absent de votre jeu (il vient peut-être d'un contenu téléchargeable) : " + name
                 : "Objet à ramasser absent du jeu : " + name);
         var entries = new List<BigfileEntry> { BuildSprite(bf, id, s), BuildDecor(bf, id, s), BuildLevel(bf, id, levelPath, s), BuildPortal(bf) };

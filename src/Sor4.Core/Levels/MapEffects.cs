@@ -153,12 +153,20 @@ public static class MapEffects
                 yield return n;
             }
         }
+        foreach (var n in MapProps.Nodes(bf, s, stop)) yield return n;
     }
+
+    /// <summary>Copie, à une nouvelle place, du premier nœud d'un niveau du jeu qui porte cet objet.</summary>
+    internal static ProtoMessage NodeFrom(Bigfile bf, string level, int field, string obj, double x, double y) =>
+        Node(Groups(Level(bf, level)).SelectMany(Nodes).First(n => RefOf(n, field) == obj), 0, x, y);
+
+    internal static void Set(ProtoMessage parent, int number, ProtoMessage value) => Replace(parent, number, value);
 
     /// <summary>Objets du jeu utilisés par les objets au sol et les pièges (pour la vérification et les dépendances).</summary>
     public static IEnumerable<(string Name, string Type)> PlacedDeps(NewMapSpec s) =>
         s.Stops.SelectMany(st => GroundPlaces(s, st).Select(g => (g.Item, "PickupData")))
             .Concat(s.Stops.Where(st => st.Trap != TrapKind.None).Select(st => (TrapKinds.First(k => k.Value == st.Trap).Hazard, "HazardData")))
+            .Concat(MapProps.Deps(s))
             .Distinct();
 
     public const string GateHazard = "objects/hazard_door_prison";
@@ -695,6 +703,7 @@ public static class MapEffects
     public static List<(double X, double Y, bool FacingLeft, string Link)> StopFlames(NewMapSpec s)
     {
         var list = new List<(double, double, bool, string)>();
+        if (s.Arena != null) return list;   // Survie : ceux du lieu seulement (FlameNozzles), sinon la bouche peinte reste muette (vu en jeu)
         foreach (var st in s.Stops.Where(st => st.Event == StopEvent.FlameThrowers))
         {
             double mid = FlameY(st, NewMapBuilder.Bottom + s.FloorBottomPx / NewMapBuilder.PxPerUnit, NewMapBuilder.Bottom + s.FloorTopPx / NewMapBuilder.PxPerUnit);

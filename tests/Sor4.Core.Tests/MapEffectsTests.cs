@@ -236,6 +236,39 @@ public class MapEffectsTests
         Assert.Contains("objects/survival/hazard_fire_jet_up", deps);
     }
 
+    [SampleFact]
+    public void Placed_game_props_are_written_alone_and_at_their_place()
+    {
+        var bf = Samples.Vanilla();
+        var s = Spec(null, StopEvent.None, StopEvent.None, StopEvent.None);
+        s.Stops[1].Props = MapProps.All.Select((k, i) => new MapProp { Kind = k.Key, Spot = new MapSpot { X = 0.1 + 0.18 * i, Depth = 0.5 } }).ToList();
+        var level = NewMapBuilder.Write(bf, "essai_fx", LevelPath, s).First(e => e.TypeName == "LevelData");
+        var nodes = ProtoMessage.Parse(level.Payload).GetAll(101).Select(f => f.AsMessage()!.GetMessage(13)).OfType<ProtoMessage>()
+            .First(g => g.Get(1)!.String == "Etape2").GetAll(6).Select(f => f.AsMessage()!).ToList();
+        var deps = NewMapBuilder.DepsOf(bf, LevelPath, "LevelData");
+        foreach (var p in MapProps.Places(s, s.Stops[1]))
+        {
+            int field = p.Kind.Type == "BallData" ? 17 : 16;
+            var n = Assert.Single(nodes, n => n.GetMessage(field)?.GetMessage(1)?.Get(1)?.String == p.Kind.Object);
+            double X(ProtoMessage node) => node.GetMessage(2)!.GetMessage(1)!.Get(1)!.Int64 / 65536.0;
+            Assert.Contains((p.Kind.Object, p.Kind.Type), deps);
+            if (field == 17) { Assert.Equal(p.X, X(n), 2); continue; }
+            // Le rocher est invisible tant qu'on n'a pas frappé la liane qui porte son numéro.
+            var liana = Assert.Single(nodes, l => l.GetMessage(11)?.GetMessage(1)?.Get(1)?.String == MapProps.Liana);
+            Assert.Equal(p.X, X(liana), 2);
+            Assert.Equal(MapProps.RockGap, Math.Abs(X(n) - X(liana)), 2);
+            Assert.Equal(n.Get(1)!.Varint.ToString(), liana.GetMessage(11)!.GetMessage(8)!.GetMessage(58)!.GetMessage(1)!.Get(1)!.String);
+            Assert.Contains((MapProps.Liana, "DestroyableObjectData"), deps);
+            if (field == 16) { Assert.Equal(0ul, n.GetMessage(16)!.Get(2)!.Varint); Assert.Equal(-1L, n.GetMessage(16)!.Get(3)!.Int64); }
+        }
+        // En Survie, seuls les éléments venus d'une arène du jeu sont posés.
+        s.Arena = "survival_gladiator_3";
+        Assert.All(MapProps.Places(s, s.Stops[1]), p => Assert.True(p.Kind.Arena));
+        // Un lance-flammes d'étape n'est pas écrit en Survie : il ne doit pas non plus être peint.
+        s.Stops[0].Event = StopEvent.FlameThrowers;
+        Assert.Empty(MapEffects.StopFlames(s));
+    }
+
     [Fact]
     public void Random_extras_follow_the_place_and_spare_the_first_and_boss_stops()
     {

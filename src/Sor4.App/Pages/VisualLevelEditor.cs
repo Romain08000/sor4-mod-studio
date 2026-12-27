@@ -36,7 +36,7 @@ public sealed partial class VisualLevelEditor : Window
     private bool _validated;
 
     // Glisser-déposer en cours.
-    private enum DragKind { None, Stop, FloorTop, FloorBottom, Crate, Ground, Trap, Light, Event }
+    private enum DragKind { None, Stop, FloorTop, FloorBottom, Crate, Ground, Trap, Light, Event, Prop }
     private DragKind _drag;
     private int _dragStop, _dragIndex;
     private MapLight? _dragLight;
@@ -142,8 +142,13 @@ public sealed partial class VisualLevelEditor : Window
         _lightKind.Items.Add(new ComboBoxItem { Content = "✋ Déplacer (pas d'ajout)", Tag = "" });
         foreach (var lk in MapEffects.LightKinds) _lightKind.Items.Add(new ComboBoxItem { Content = "➕ " + lk.Label, Tag = lk.Key });
         _lightKind.SelectedIndex = 0;
-        AutomationProperties.SetName(_lightKind, "Flamme à ajouter");
-        _lightKind.SelectionChanged += (_, _) => _canvas.Cursor = LightToAdd() != null ? Cursors.Cross : Cursors.Arrow;
+        foreach (var pk in MapProps.All.Where(k => _s.Arena == null || k.Arena)) _lightKind.Items.Add(new ComboBoxItem { Content = $"➕ {pk.Icon} {pk.Label}", Tag = PropTag + pk.Key });
+        AutomationProperties.SetName(_lightKind, "Élément à ajouter");
+        _lightKind.SelectionChanged += (_, _) =>
+        {
+            _canvas.Cursor = LightToAdd() != null || PropToAdd() != null ? Cursors.Cross : Cursors.Arrow;
+            _support.IsEnabled = PropToAdd() == null;   // un élément du jeu porte son propre dessin
+        };
         _support.ToolTip = "Le logiciel dessine l'applique, le chandelier ou le tonneau sous la flamme (pour une image qui n'en a pas à cet endroit).";
 
         var zoom = new ComboBox { Width = 110 };
@@ -185,12 +190,12 @@ public sealed partial class VisualLevelEditor : Window
         cancel.IsCancel = true;   // ferme la fenêtre (un Close() en plus poserait la question deux fois)
 
         var help = Ui.Muted("Faites glisser : ⚔️ une zone de combat (le haut de la zone), les lignes vertes du sol, 📦 les objets cassables, 🔪 les objets au sol, 💨 les pièges, 🔥 les flammes. " +
-                            "Double-clic sur la carte : nouvelle étape à cet endroit. Clic droit sur une flamme : la retirer. Molette : défiler. Ctrl+Z : annuler. " +
+                            "Double-clic sur la carte : nouvelle étape à cet endroit. « Ajouter » : choisissez une flamme ou un élément du jeu (boule, rocher…), puis cliquez sur la carte. Clic droit : retirer. Molette : défiler. Ctrl+Z : annuler. " +
                             "Les objets restent dans leur zone et sur le sol, comme dans le jeu.");
         help.TextWrapping = TextWrapping.Wrap;
         var top = Ui.Stack(
             Ui.Row(new Border { Child = Ui.Text("🖱️ Éditeur visuel", 18, FontWeights.Bold), Margin = new Thickness(0, 4, 16, 0) }, zoom, undo,
-                   new TextBlock { Text = "   Flammes :", VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.Res("Texte") }, _lightKind, _support, RetouchToggle()),
+                   new TextBlock { Text = "   Ajouter :", VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.Res("Texte") }, _lightKind, _support, RetouchToggle()),
             help);
         var bottom = new DockPanel { Margin = new Thickness(0, 8, 0, 0), LastChildFill = true };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
@@ -361,6 +366,12 @@ public sealed partial class VisualLevelEditor : Window
                 var el = Badge(st.Trap == TrapKind.Steam ? "💨" : "🌋", trapKind.Label + "\nFaire glisser pour le déplacer.");
                 el.Tag = (DragKind.Trap, i, tp.Index);
                 Put(el, ToCanvasX(tp.X), ToCanvasY(tp.Y));
+            }
+            foreach (var pr in MapProps.Places(_s, st))
+            {
+                var el = Badge(pr.Kind.Icon, pr.Kind.Label + "\nFaire glisser pour le déplacer, clic droit pour le retirer.", 18);
+                el.Tag = (DragKind.Prop, i, pr.Index);
+                Put(el, ToCanvasX(pr.X), ToCanvasY(pr.Y));
             }
         }
 
@@ -543,7 +554,22 @@ public sealed partial class VisualLevelEditor : Window
 
     // ---------- Souris ----------
 
-    MapLight? LightToAdd() => (_lightKind.SelectedItem as ComboBoxItem)?.Tag is string { Length: > 0 } k ? new MapLight { Kind = k, Support = _support.IsChecked == true } : null;
+    const string PropTag = "decor:";
+    string? PropToAdd() => (_lightKind.SelectedItem as ComboBoxItem)?.Tag is string k && k.StartsWith(PropTag) ? k[PropTag.Length..] : null;
+
+    /// <summary>Pose un élément du jeu dans la zone de combat visée ; renvoie la raison du refus, ou null s'il est posé.</summary>
+    string? TryAddProp(string kind, double x, double y)
+    {
+        int i = _s.Stops.FindIndex(st => { var (zx, zw) = NewMapBuilder.Zone(_s, st); return x >= zx && x <= zx + zw; });
+        if (i < 0) return "Cliquez à l'intérieur d'une zone de combat ⚔️ : ces éléments n'agissent que pendant les combats.";
+        if (_s.Stops[i].Props.Count >= MapProps.MaxPerStop) return $"Au plus {MapProps.MaxPerStop} éléments du jeu par zone de combat.";
+        Snapshot();
+        _s.Stops[i].Props.Add(new MapProp { Kind = kind, Spot = MapSpot.FromGame(_s, _s.Stops[i], x, y) });
+        SelectStop(i);
+        return null;
+    }
+
+    MapLight? LightToAdd() => (_lightKind.SelectedItem as ComboBoxItem)?.Tag is string { Length: > 0 } k && !k.StartsWith(PropTag) ? new MapLight { Kind = k, Support = _support.IsChecked == true } : null;
 
     static (DragKind Kind, int A, int B)? TagOf(object? src)
     {
@@ -571,7 +597,8 @@ public sealed partial class VisualLevelEditor : Window
         if (TagOf(e.OriginalSource) is { } t) { Grab(t, ElementOf(e.OriginalSource), p); _canvas.CaptureMouse(); e.Handled = true; }
         else
         {
-            if (LightToAdd() is { } add)
+            if (PropToAdd() is { } prop) { if (TryAddProp(prop, ToGameX(p.X), ToGameY(p.Y)) is { } why) MainWindow.ShowWarning(why); }
+            else if (LightToAdd() is { } add)
             {
                 if (_s.Lights.Count >= 40) { MainWindow.ShowWarning("Au plus 40 flammes par carte."); return; }
                 Snapshot();
@@ -587,7 +614,7 @@ public sealed partial class VisualLevelEditor : Window
         _drag = t.Kind; _dragStop = t.A; _dragIndex = t.B; _dragEl = el; _dragStart = p; _dragMoved = false;
         _dragLight = t.Kind == DragKind.Light && t.A >= 0 && t.A < _s.Lights.Count ? _s.Lights[t.A] : null;
         if (t.Kind == DragKind.Stop) { SelectStop(t.A, false); _grab = ToGameX(p.X) - NewMapBuilder.StopX(_s, _s.Stops[t.A]); }
-        if (t.Kind is DragKind.Crate or DragKind.Ground or DragKind.Trap or DragKind.Event && t.A != _selected) SelectStop(t.A, false);
+        if (t.Kind is DragKind.Crate or DragKind.Ground or DragKind.Trap or DragKind.Event or DragKind.Prop && t.A != _selected) SelectStop(t.A, false);
         Snapshot();
     }
 
@@ -629,7 +656,7 @@ public sealed partial class VisualLevelEditor : Window
                 _s.FloorBottomPx = Math.Clamp((int)Math.Round((_s.HeightPx - p.Y / _z) / 10) * 10, 0, Math.Min(400, _s.FloorTopPx - 150));
                 Redraw();
                 break;
-            case DragKind.Crate or DragKind.Ground or DragKind.Trap:
+            case DragKind.Crate or DragKind.Ground or DragKind.Trap or DragKind.Prop:
             {
                 var st = _s.Stops[_dragStop];
                 var spot = MapSpot.FromGame(_s, st, ToGameX(p.X), ToGameY(p.Y));
@@ -682,12 +709,17 @@ public sealed partial class VisualLevelEditor : Window
                 case DragKind.Trap: st.TrapSpots = Fill(st.TrapSpots, MapEffects.TrapPlaces(_s, st).Select(c => (c.X, c.Y))); st.TrapSpots[_dragIndex] = spot; break;
             }
         }
+        else if (_drag == DragKind.Prop) _s.Stops[_dragStop].Props[_dragIndex].Spot = MapSpot.FromGame(_s, _s.Stops[_dragStop], ToGameX(p.X), ToGameY(p.Y));
         _drag = DragKind.None; _dragEl = null; _dragLight = null;
         SelectStop(_selected);
     }
 
     void CanvasRight(object sender, MouseButtonEventArgs e)
     {
+        if (TagOf(e.OriginalSource) is { Kind: DragKind.Prop } pr)
+        {
+            Snapshot(); _s.Stops[pr.A].Props.RemoveAt(pr.B); SelectStop(pr.A); e.Handled = true; return;
+        }
         if (TagOf(e.OriginalSource) is not { Kind: DragKind.Light } t || t.A < 0 || t.A >= _s.Lights.Count) return;
         Snapshot(); _s.Lights.RemoveAt(t.A); Redraw();
         e.Handled = true;
