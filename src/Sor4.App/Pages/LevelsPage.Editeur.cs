@@ -254,6 +254,12 @@ public sealed partial class LevelsPage
             DrawPreview();
         };
         card.Children.Add(canvas);
+        var visual = Ui.Button("🖱️ Éditeur visuel : placer étapes, objets, pièges et flammes sur la carte", (_, _) =>
+        {
+            if (VisualLevelEditor.Open(spec, img, EnemyLabel)) { DrawEditor(); MainWindow.Instance.SetStatus("Placement repris de l'éditeur visuel ✅ (pensez à enregistrer le niveau)"); }
+        });
+        AutomationProperties.SetName(visual, "Ouvrir l'éditeur visuel");
+        card.Children.Add(Ui.Row(visual));
         card.Children.Add(Ui.Muted($"Taille : {spec.WidthPx:N0} × {spec.HeightPx:N0} pixels  ·  ⚔️ = zone de combat d'une étape  ·  🍎🍗⭐💰🔪📦 = objets cassables et leur contenu" + (bossEnd ? "  ·  👑 le niveau se termine à la mort du boss de la dernière étape" : "  ·  🌀 SORTIE = portail de fin du niveau")));
 
         // Sol : deux curseurs.
@@ -332,6 +338,11 @@ public sealed partial class LevelsPage
         (SpawnSide.Left, "⬅️ Par la gauche"),
         (SpawnSide.Right, "➡️ Par la droite"),
     };
+
+    /// <summary>Nom affiché d'un ennemi ou d'un boss, le même que dans les listes de l'éditeur.</summary>
+    private string EnemyLabel(string path) =>
+        LevelBuilder.Bosses.Where(b => b.Path == path).Select(b => "👑 " + b.Label).FirstOrDefault()
+        ?? _kinds.FirstOrDefault(k => k.Path == path)?.Label ?? path[(path.LastIndexOf('/') + 1)..];
 
     private ComboBox EnemyCombo(string selected, string name)
     {

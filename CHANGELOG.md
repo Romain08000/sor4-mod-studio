@@ -5,6 +5,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.3.3] - 2026-12-27
+
+### Ajouté
+- 🖱️ **Éditeur visuel des niveaux** (Niveaux ➜ la carte ➜ « Éditeur visuel ») : la carte en grand, avec tout ce que le jeu y placera. On fait glisser les zones de combat, le haut et le bas du sol, les objets cassables, les objets au sol, les pièges et les flammes. Double-clic pour ajouter une étape, clic droit pour retirer une flamme, Ctrl+Z pour annuler. Deux zones de combat ne peuvent pas se chevaucher, et les objets restent dans leur zone et sur le sol.
+- 🆓 **Cloudflare Workers AI pour peindre les cartes**, sans IA locale ni carte bancaire : compte gratuit, 10 000 neurones par jour. Le logiciel affiche une estimation de la consommation avant de dessiner, et un message clair quand la part du jour est épuisée. Le jeton est chiffré sur le PC, comme les autres clés.
+
+### Vérifié
+- Éditeur visuel : glisser-déposer rejoué par le logiciel sur le PC, avec une copie d'un vrai niveau (étape, objet, sol, flamme, ajout, refus, annulation, validation).
+- Places choisies **vues en jeu** (copie d'essai, Ruelle Sombre 2) : quatre poubelles en losange, deux objets au sol et un jet de vapeur apparaissent là où ils ont été placés, pas aux places automatiques.
+- Cloudflare : demande, réponse et erreurs couvertes par les tests ; l'adresse répond et refuse un faux jeton. **Aucune carte n'a encore été peinte avec un vrai compte** : la qualité, les raccords et la consommation restent à mesurer.
+
 ## [0.3.2] - 2026-12-27
 
 Corrections tirées de l'examen des 12 cartes d'une histoire complète (12 niveaux, volume Long, FLUX.3 en qualité haute, environ 6 h).

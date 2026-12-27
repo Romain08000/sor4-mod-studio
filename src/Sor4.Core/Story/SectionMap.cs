@@ -66,6 +66,22 @@ public static class SectionMap
         " Entre la partie gauche et la partie droite, le décor continue sans interruption : mêmes étages, fenêtres, devantures, lampes et matières, " +
         "aussi détaillés que de chaque côté, sans pan de mur nu ; le bas du mur et le sol continuent à la même hauteur.";
 
+    /// <summary>
+    /// Raccord par image de référence (Cloudflare, qui ne repeint pas une zone masquée) : l'IA reçoit la fenêtre de la
+    /// jonction (esquisse prolongée de chaque côté) et la redessine entière ; seule la bande du milieu est gardée.
+    /// </summary>
+    public static string SeamEditPrompt(string scene, string? style) =>
+        "Redessine l'image 0 à l'identique : même cadrage, même perspective, mêmes objets aux mêmes places, mêmes couleurs et même lumière, " +
+        "le sol et le bas du mur exactement à la même hauteur. Au milieu, le décor de gauche et celui de droite se rejoignent sans aucune coupure " +
+        "ni changement de teinte, aussi détaillé que de chaque côté, sans pan de mur nu. " + StoryGenerator.ImagePrompt(scene, 0, 1, style);
+
+    /// <summary>Réduit une image pour que son plus grand côté fasse au plus <paramref name="max"/> px (forme gardée).</summary>
+    public static RgbaImage Fit(RgbaImage im, int max)
+    {
+        double k = Math.Min(1.0, max / (double)Math.Max(im.Width, im.Height));
+        return k >= 1 ? im : ImageScale.Lanczos(im, Math.Max(16, (int)(im.Width * k)), Math.Max(16, (int)(im.Height * k)));
+    }
+
     /// <summary>Pose les tronçons bout à bout (même taille), sans fondu : les jonctions sont repeintes ensuite.</summary>
     public static RgbaImage Stitch(IReadOnlyList<RgbaImage> sections)
     {

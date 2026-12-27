@@ -242,6 +242,7 @@ public sealed partial class SettingsPage : UserControl, IRefreshable
         {
             (AiSettings.None, "🎨 Aucune : carte dessinée par le logiciel"),
             (AiSettings.Local, "🖥️ IA locale (FLUX, Stable Diffusion… compatible OpenAI)"),
+            (AiSettings.Cloudflare, "🆓 Cloudflare Workers AI (gratuit avec une limite par jour, compte gratuit)"),
             (AiSettings.OpenAi, "☁️ OpenAI (payant, clé nécessaire)"),
         }, ai.ImageProvider);
         var text = Combo("IA de conception", new[]
@@ -316,7 +317,22 @@ public sealed partial class SettingsPage : UserControl, IRefreshable
         var keys = AiKeyStore.Load();
         PasswordBox Key(string name) { var p = new PasswordBox { Width = 420, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 8) }; AutomationProperties.SetName(p, name); return p; }
         var kOpen = Key("Clé OpenAI"); var kAnt = Key("Clé Anthropic"); var kLoc = Key("Clé de l'IA locale");
-        var kGroq = Key("Clé Groq"); var kGem = Key("Clé Gemini");
+        var kGroq = Key("Clé Groq"); var kGem = Key("Clé Gemini"); var kCf = Key("Jeton Cloudflare");
+        var cfAccount = new TextBox { Text = ai.CloudflareAccount, Width = 420, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 8) };
+        AutomationProperties.SetName(cfAccount, "Identifiant du compte Cloudflare");
+        var cfStatus = Ui.Text("", 13, FontWeights.SemiBold);
+        cfStatus.TextWrapping = TextWrapping.Wrap; cfStatus.MaxWidth = 760;
+        var cfTest = Ui.Button("🔌 Tester Cloudflare", async (_, _) =>
+        {
+            var tmp = ai.Clone(); tmp.CloudflareAccount = cfAccount.Text.Trim(); tmp.ImageProvider = AiSettings.Cloudflare;
+            var k = AiKeyStore.Load();
+            if (kCf.Password.Length > 0) k = k with { Cloudflare = kCf.Password };
+            cfStatus.Text = "🔌 Cloudflare : vérification…"; cfStatus.Foreground = Ui.Res("Texte2");
+            var err = await new AiClient(Services.Http, tmp, k).TestCloudflareAsync();
+            cfStatus.Text = err == null ? "✅ Cloudflare répond : le compte et le jeton sont bons (aucune part gratuite dépensée)." : "❌ " + err;
+            cfStatus.Foreground = err == null ? Ui.Res("J3") : Ui.Res("Rouge");
+        });
+        AutomationProperties.SetName(cfTest, "Tester Cloudflare");
         ComboBox Suggest(string name, string current, params string[] ids)
         {
             var c = new ComboBox { IsEditable = true, Width = 420, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 8) };
@@ -331,24 +347,25 @@ public sealed partial class SettingsPage : UserControl, IRefreshable
         {
             string Tag(ComboBox c) => (c.SelectedItem as ComboBoxItem)?.Tag as string ?? AiSettings.None;
             ai.ImageProvider = Tag(image); ai.TextProvider = Tag(text); ai.LocalUrl = url.Text.Trim(); ai.LocalTextModel = ModelId(model); ai.LocalImageModel = ModelId(imgModel);
-            ai.GeminiModel = gemModel.Text.Trim(); ai.GroqModel = groqModel.Text.Trim();
+            ai.GeminiModel = gemModel.Text.Trim(); ai.GroqModel = groqModel.Text.Trim(); ai.CloudflareAccount = cfAccount.Text.Trim();
+            if (ai.CloudflareAccount.Length > 0 && !AiClient.CloudflareAccountOk(ai.CloudflareAccount)) { MainWindow.ShowWarning("Identifiant du compte Cloudflare invalide : il fait 32 caractères (chiffres et lettres a à f), copiez-le depuis la page Workers AI."); return; }
             ai.ImagesPerMap = (perMap.SelectedItem as ComboBoxItem)?.Tag is int ipm ? ipm : 0;
             ai.HdFinish = (hd.SelectedItem as ComboBoxItem)?.Tag as string ?? AiSettings.HdAll;
             var m = System.Text.RegularExpressions.Regex.Match(size.Text, @"^\s*(\d+)\s*[xX×]\s*(\d+)\s*$");
             if (m.Success) { ai.LocalWidth = Math.Clamp(int.Parse(m.Groups[1].Value) / 16 * 16, 256, 2048); ai.LocalHeight = Math.Clamp(int.Parse(m.Groups[2].Value) / 16 * 16, 256, 2048); }
             if (ai.LocalUrl.Length > 0 && !Uri.TryCreate(ai.LocalUrl, UriKind.Absolute, out _)) { MainWindow.ShowWarning("Adresse de l'IA locale invalide : par exemple http://mon-pc:8888"); return; }
             try { AiKeyStore.Save(kOpen.Password.Length > 0 ? kOpen.Password : null, kAnt.Password.Length > 0 ? kAnt.Password : null, kLoc.Password.Length > 0 ? kLoc.Password : null,
-                                     kGroq.Password.Length > 0 ? kGroq.Password : null, kGem.Password.Length > 0 ? kGem.Password : null); }
+                                     kGroq.Password.Length > 0 ? kGroq.Password : null, kGem.Password.Length > 0 ? kGem.Password : null, kCf.Password.Length > 0 ? kCf.Password : null); }
             catch (Exception ex) { MainWindow.ShowWarning("Clés non enregistrées : " + ex.Message); return; }
-            kOpen.Clear(); kAnt.Clear(); kLoc.Clear(); kGroq.Clear(); kGem.Clear();
+            kOpen.Clear(); kAnt.Clear(); kLoc.Clear(); kGroq.Clear(); kGem.Clear(); kCf.Clear();
             studio.SaveState();
             MainWindow.ShowInfo("🤖 Réglages de l'IA enregistrés. Les clés restent chiffrées sur ce PC (elles ne quittent le PC que vers le service choisi).");
             Refresh();
         });
         var forget = Ui.Button("🗑️ Effacer les clés", (_, _) =>
         {
-            if (!MainWindow.Confirm("Effacer toutes les clés d'IA enregistrées sur ce PC (OpenAI, Anthropic, Gemini, Groq, IA locale) ?")) return;
-            try { AiKeyStore.Save("", "", "", "", ""); } catch (Exception ex) { MainWindow.ShowWarning(ex.Message); return; }
+            if (!MainWindow.Confirm("Effacer toutes les clés d'IA enregistrées sur ce PC (OpenAI, Anthropic, Gemini, Groq, Cloudflare, IA locale) ?")) return;
+            try { AiKeyStore.Save("", "", "", "", "", ""); } catch (Exception ex) { MainWindow.ShowWarning(ex.Message); return; }
             Refresh();
         });
         AutomationProperties.SetName(save, "Enregistrer l'IA");
@@ -370,6 +387,14 @@ public sealed partial class SettingsPage : UserControl, IRefreshable
             Ui.Muted("L'IA peint en 880 px de haut au plus, la carte en fait 1 400 : sans finition, l'image est agrandie et paraît floue. La finition la repasse par morceaux à sa vraie taille pour ajouter les détails fins : environ 1 minute de plus pour une arène, et pour un long niveau (16 000 px) environ 5 minutes avec le 4B, 13 minutes avec le 9B."),
             Ui.Text("🖼️ Nombre de tronçons par carte (IA locale) ou d'images (OpenAI)", 13, FontWeights.SemiBold), perMap,
             Ui.Muted("Plus d'images : une carte plus longue et plus variée, mais plus de temps (ou de crédits). Moins d'images : plus rapide, la fin de la carte reprend le début. Vaut pour les niveaux et les histoires."),
+            Ui.Text("🆓 Cloudflare Workers AI (IA des cartes gratuite, sans IA locale)", 13, FontWeights.SemiBold),
+            Ui.Muted("Compte gratuit, sans carte bancaire : dash.cloudflare.com ➜ créez un compte ➜ menu « AI » ➜ « Workers AI » ➜ « Use REST API ». " +
+                     "Copiez l'« Account ID » (32 caractères) ci-dessous, puis « Create a Workers AI API Token » ➜ « Create API Token » et copiez le jeton. " +
+                     "Gratuit : 10 000 neurones par jour, remis à zéro à 1 h du matin (2 h en été). Une carte de niveau en prend environ 1 500 à 2 500 (3 000 à 4 000 en qualité haute) : 3 à 5 cartes par jour ; une arène environ 160. " +
+                     "Les raccords entre tronçons sont redessinés d'après l'image : un peu moins propres qu'avec l'IA locale."),
+            Ui.Text("🆔 Identifiant du compte Cloudflare (Account ID)", 13, FontWeights.SemiBold), cfAccount,
+            Ui.Text("🔑 Jeton Cloudflare — " + Known(keys.Cloudflare), 13, FontWeights.SemiBold), kCf,
+            Ui.Row(cfTest), cfStatus,
             Ui.Text("🔑 Clé OpenAI — " + Known(keys.OpenAi), 13, FontWeights.SemiBold), kOpen,
             Ui.Text("🔑 Clé Anthropic — " + Known(keys.Anthropic), 13, FontWeights.SemiBold), kAnt,
             Ui.Muted("🆓 Gratuit pour imaginer les niveaux : Gemini (clé gratuite sur aistudio.google.com ➜ « Get API key ») ou Groq (clé gratuite sur console.groq.com ➜ « API Keys »). Une histoire ne demande qu'un seul appel, bien en dessous des limites gratuites."),

@@ -174,6 +174,7 @@ public sealed class StoriesPage : UserControl, IRefreshable
         string WhyNot(bool images) => (images ? studio.State.Ai.ImageProvider : studio.State.Ai.TextProvider) switch
         {
             AiSettings.OpenAi => "il manque la clé OpenAI (Réglages ➜ 🤖 Intelligence artificielle).",
+            AiSettings.Cloudflare when images => "il manque l'identifiant du compte ou le jeton Cloudflare, gratuits (Réglages ➜ 🤖 Intelligence artificielle).",
             AiSettings.Anthropic => "il manque la clé Anthropic (Réglages ➜ 🤖 Intelligence artificielle).",
             AiSettings.Gemini => "il manque la clé Gemini, gratuite (Réglages ➜ 🤖 Intelligence artificielle).",
             AiSettings.Groq => "il manque la clé Groq, gratuite (Réglages ➜ 🤖 Intelligence artificielle).",
@@ -215,7 +216,12 @@ public sealed class StoriesPage : UserControl, IRefreshable
             var chosenModel = studio.State.Ai.ImageProvider == AiSettings.Local ? Sor4.Core.Ai.ImageModelPreset.Find(studio.State.Ai.LocalImageModel) : null;
             double total = chosenModel == null ? 0 : StoryGenerator.StoryWidths(req.Levels, req.Volume)
                 .Sum(w => Sor4.Core.Ai.MapTime.Seconds(chosenModel, w, false, studio.State.Ai.HdFinish == AiSettings.HdAll, studio.State.Ai.ImagesPerMap) ?? 0);
-            if (draw && !MainWindow.Confirm(total > 0
+            double neurons = studio.State.Ai.ImageProvider == AiSettings.Cloudflare
+                ? StoryGenerator.StoryWidths(req.Levels, req.Volume).Sum(w => Sor4.Core.Ai.AiClient.CloudflareMapNeurons(w, studio.State.Ai.HdFinish == AiSettings.HdAll, studio.State.Ai.ImagesPerMap)) : 0;
+            if (draw && neurons > 0 && !MainWindow.Confirm($"Cloudflare va peindre {req.Levels} cartes : environ {neurons:N0} neurones, pour {Sor4.Core.Ai.AiClient.CloudflareFreeNeurons:N0} gratuits par jour" +
+                    (neurons > Sor4.Core.Ai.AiClient.CloudflareFreeNeurons ? ". C'est plus que la part d'une journée : quand elle est épuisée, la création de l'histoire s'arrête. Choisissez moins de niveaux, ou créez l'histoire sans images d'IA puis redessinez ses cartes une par une (page Niveaux) sur plusieurs jours." : ".") +
+                    " Rien n'est payant. On y va ?")) return;
+            if (draw && neurons == 0 && !MainWindow.Confirm(total > 0
                     ? $"L'IA va peindre {req.Levels} cartes avec {chosenModel!.Short}{(studio.State.Ai.HdFinish == AiSettings.HdAll ? " en qualité haute" : "")} : {Sor4.Core.Ai.MapTime.Text(total)} au total (ordre de grandeur). On y va ?"
                     : $"L'IA va créer les images de {req.Levels} cartes. Avec OpenAI, c'est payant. On y va ?")) return;
             List<CustomLevel>? made = null;

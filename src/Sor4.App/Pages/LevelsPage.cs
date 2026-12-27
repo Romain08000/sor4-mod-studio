@@ -26,6 +26,12 @@ public sealed partial class LevelsPage : UserControl, IRefreshable, IShotStep
         var levels = Services.Studio!.State.Levels;
         if (int.TryParse(action, out int i) && i < levels.Count) { StartEdit(levels[i].Clone(), false); FillList(); }
         else if (action == "nouveau") StartEdit(NewLevel(), true);
+        else if (action.StartsWith("visuel-") && int.TryParse(action["visuel-".Length..], out int v) && v < levels.Count && MainWindow.ShotDir != null)
+        {
+            // Essai de l'éditeur visuel : rendu de la fenêtre, puis d'actions scriptées (étape ajoutée et déplacée, objet déplacé, flamme posée).
+            StartEdit(levels[v].Clone(), false);
+            if (_edit?.Map is { } spec) return VisualLevelEditor.ShotAsync(spec, CurrentImage(spec), EnemyLabel, MainWindow.ShotDir);
+        }
         else if (action.StartsWith("assistant-"))   // essai de l'assistant : niveau complet sur un décor prêt à l'emploi, enregistré
         {
             Assistant.Open(new Assistant.LevelWish("Essai assistant", Assistant.MapDecor, action["assistant-".Length..], "",

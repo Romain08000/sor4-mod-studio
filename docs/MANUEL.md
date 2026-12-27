@@ -252,6 +252,15 @@ Un niveau se joue sur une **carte entièrement neuve** : rien n'est repris des n
    - **🏙️ Décor prêt à l'emploi** : 38 décors déjà créés par l'IA (rues, métro, casino, plage, usine…), en vignettes. Cliquez sur l'un d'eux : l'image complète (environ 5 Mo) est téléchargée la première fois depuis la page GitHub du logiciel, vérifiée, puis gardée sur le PC.
    - **🧱 Assembler des décors du jeu** : **🔎 Voir les morceaux du jeu** montre, en vignettes, des morceaux de rue des niveaux de l'Histoire du jeu (rues de la ville, commissariat, souterrains, quartier chinois, métro, galerie, tour Y, île Y…). Le logiciel ne garde que les endroits où le sol est plat et que les morceaux qu'il sait redessiner sans trou (une vingtaine). Cliquez-les **dans l'ordre où vous voulez les traverser** (2 à 8 ; un nouveau clic retire un morceau), puis **🧱 Assembler** : ils sont redessinés à plat, arrière-plans compris, et mis bout à bout avec un fondu, la bande du sol à la même hauteur que les cartes IA. Les images viennent de **votre** jeu, lues sans le modifier : rien n'est téléchargé. Les morceaux sont lus une fois par séance (une demi-minute).
    - L'aperçu montre le **sol** en vert (là où l'on marche), les **zones de combat ⚔️** de chaque étape et la **SORTIE**. Deux curseurs règlent le bas et le haut du sol.
+   - **🖱️ Éditeur visuel** (0.3.3, bouton sous l'aperçu) : la carte s'ouvre en grand et tout se place à la souris.
+     - **Faire glisser** : une zone de combat ⚔️ par son étiquette, les deux lignes vertes du sol, les objets cassables 📦, les objets au sol 🔪, les pièges 💨 et les flammes 🔥.
+     - **Double-clic** sur la carte : nouvelle étape, copiée de la plus proche. S'il n'y a pas la place, le logiciel le dit.
+     - **Flammes** : choisissez-en une dans la liste du haut, puis cliquez sur la carte. **Clic droit** pour la retirer.
+     - **À droite** : nombre d'objets et de pièges de l'étape choisie, **🎯 Objets à leur place automatique**, copier ou supprimer l'étape.
+     - Molette pour défiler, zoom en haut, **Ctrl+Z** pour annuler. **✅ Valider** reporte tout dans le niveau ; pensez ensuite à **💾 Enregistrer**.
+     - Les ennemis, le rythme et les événements se règlent toujours dans la carte « Étapes ».
+
+     ![L'éditeur visuel](images/capture-editeur-visuel.png)
    - **🎞️ Animations** (sous les curseurs) : ce sont les animations du jeu lui-même, posées sur votre carte.
      - **Ambiance** sur toute la carte : 🌧️ pluie (celle du niveau 3), 🍂 feuilles au vent, 🌸 pétales au vent (niveau 6), ✨ poussière dans l'air.
      - **Flammes automatiques** : choisissez 🔥 torches, 🕯️ bougies ou 🛢️ feux de tonneau « le long de la carte ». Le logiciel **dessine lui-même les supports** dans l'image (appliques au mur du fond à hauteur de tête, chandeliers en laiton ou braseros en tonneau au fond du sol), à intervalles réguliers, et le jeu y allume ses flammes animées : elles tombent toujours pile sur leur support. L'aperçu les montre par un repère un peu transparent ; les supports apparaissent dans le jeu.
@@ -480,7 +489,14 @@ Facultatif. Le plus simple est de passer par **🚀 Configuration initiale** (é
 ![Réglages, onglet Intelligence artificielle](images/capture-reglages-ia.png)
 
 
-- **🖼️ Qui crée l'image des cartes ?** Aucune (carte dessinée), **IA locale** (un serveur compatible OpenAI sur votre PC ou votre réseau, par exemple Unsloth Studio avec FLUX.2 klein chargé) ou **OpenAI** (payant).
+- **🖼️ Qui crée l'image des cartes ?** Aucune (carte dessinée), **IA locale** (un serveur compatible OpenAI sur votre PC ou votre réseau, par exemple Unsloth Studio avec FLUX.2 klein chargé), **🆓 Cloudflare Workers AI** (gratuit avec une limite par jour) ou **OpenAI** (payant).
+- **🆓 Cloudflare Workers AI** (0.3.3), sans IA locale ni carte bancaire :
+  1. Créez un compte sur dash.cloudflare.com, puis menu **AI** ➜ **Workers AI** ➜ **Use REST API**.
+  2. Copiez l'**Account ID** (32 caractères) dans « Identifiant du compte ».
+  3. **Create a Workers AI API Token** ➜ **Create API Token**, puis collez le jeton dans « Jeton Cloudflare ».
+  4. **🔌 Tester Cloudflare** (ne consomme rien), choisissez Cloudflare dans « Qui crée l'image des cartes ? », puis **Enregistrer**.
+
+  Part gratuite : 10 000 neurones par jour, remise à zéro à 1 h du matin (2 h en été). Estimation, pas encore mesurée : 1 500 à 2 500 neurones par carte, 3 000 à 4 000 en qualité haute. Quand elle est épuisée, relancez la carte le lendemain. Les raccords peuvent se voir un peu plus qu'avec l'IA locale.
 - **🧠 Qui imagine les niveaux ?** Le logiciel seul (gratuit), **🆓 Gemini** ou **🆓 Groq** (gratuits avec une clé gratuite : aistudio.google.com ➜ « Get API key », console.groq.com ➜ « API Keys »), **Claude d'Anthropic** ou **OpenAI** (payants à l'usage ; un abonnement Claude Pro ne donne pas de clé API) ou l'**IA locale** (indiquez alors le nom du modèle de texte). Si Gemini est surchargé, le logiciel réessaie tout seul ; sinon changez de modèle dans la liste.
 - **Adresse de l'IA locale** (par exemple `http://mon-pc:8888`) et **taille d'une image** (multiples de 16). **2048x880** est conseillé : c'est le plus grand format que l'IA locale (FLUX.2 klein) peint d'un coup ; l'ancienne taille par défaut (1792x768) passe d'elle-même à 2048x880.
 - **🖼️ Liste des modèles (Configuration initiale ➜ étape 4)** : après « 🔌 Tester la connexion », le studio affiche votre carte graphique, la place libre, et chaque modèle d'images avec son état (✅ chargé, 💾 sur le PC, 📥 à télécharger avec sa taille). ⭐ marque celui qui convient à votre PC : 🌟 FLUX.3 klein dès 12 Go, ⚡ 4B de 8 à 12 Go ; en dessous, le studio prévient que ce sera très lent. Un clic sur « 📥 Télécharger et utiliser » ou « ✅ Utiliser ce modèle » le charge et le choisit. 🌟 FLUX.3 klein dessine les arènes (sans finition HD, il peint déjà net) ; pour les niveaux, le studio charge de lui-même le 9B (ou le 4B).
@@ -491,7 +507,7 @@ Facultatif. Le plus simple est de passer par **🚀 Configuration initiale** (é
   - Si un morceau échoue, il garde simplement l'image agrandie (noté dans le journal).
 - **🖼️ Nombre d'images par carte** : 🤖 automatique (selon la longueur de la carte, environ 5), ou de 2 à 12. Plus d'images : une carte plus longue et plus variée, mais plus de temps (ou de crédits) ; moins d'images : plus rapide, la fin de la carte reprend le début. Vaut pour les niveaux et les histoires.
 - **🔌 Tester et lister les modèles** : dit si l'IA locale répond, si la clé est acceptée, et liste ses modèles d'images et de texte (✅ chargé, ⏸️ non chargé). Choisissez-les directement dans les listes. Le test se refait tout seul à l'ouverture des Réglages ; l'état s'affiche aussi dans l'onglet ✨ Créer automatiquement des Histoires. Avant une création, le logiciel vérifie qu'un modèle d'images est bien chargé et le dit clairement sinon.
-- **Clés** OpenAI, Anthropic, Gemini, Groq, et de l'IA locale si elle en demande une. Elles sont chiffrées pour votre compte Windows et ne partent que vers le service choisi. Laissez une case vide pour garder la clé enregistrée ; **🗑️ Effacer les clés** les supprime.
+- **Clés** OpenAI, Anthropic, Gemini, Groq, Cloudflare, et de l'IA locale si elle en demande une. Elles sont chiffrées pour votre compte Windows et ne partent que vers le service choisi. Laissez une case vide pour garder la clé enregistrée ; **🗑️ Effacer les clés** les supprime.
 
 L'IA ne touche jamais aux règles du jeu : les ennemis, étapes, objets et boss sont toujours choisis dans les listes du jeu et vérifiés par le logiciel.
 

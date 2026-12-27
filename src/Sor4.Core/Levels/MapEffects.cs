@@ -96,7 +96,11 @@ public static class MapEffects
         var items = NewMapBuilder.DrawGround(s, Math.Max(0, s.Stops.IndexOf(stop)), stop, n);
         double x0 = NewMapBuilder.StopX(s, stop), w = NewMapBuilder.ArenaWidth;
         double y = NewMapBuilder.Bottom + (s.FloorBottomPx + s.FloorTopPx) / 2.0 / NewMapBuilder.PxPerUnit;
-        for (int i = 0; i < Math.Min(n, items.Count); i++) list.Add((x0 + w * (0.22 + 0.17 * i), y + (i % 2 == 0 ? 0.3 : -0.3), items[i]));
+        for (int i = 0; i < Math.Min(n, items.Count); i++)
+        {
+            var (gx, gy) = MapSpot.Pick(stop.GroundSpots, i, s, stop, (x0 + w * (0.22 + 0.17 * i), y + (i % 2 == 0 ? 0.3 : -0.3)));
+            list.Add((gx, gy, items[i]));
+        }
         return list;
     }
 
@@ -111,7 +115,8 @@ public static class MapEffects
         for (int i = 0; i < n; i++)
         {
             double t = n == 1 ? 0.35 : 0.3 + 0.45 * i / (n - 1);
-            list.Add((x0 + w * t, low + (high - low) * (i % 2 == 0 ? 0.62 : 0.32), i));
+            var (tx, ty) = MapSpot.Pick(stop.TrapSpots, i, s, stop, (x0 + w * t, low + (high - low) * (i % 2 == 0 ? 0.62 : 0.32)));
+            list.Add((tx, ty, i));
         }
         return list;
     }

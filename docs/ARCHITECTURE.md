@@ -227,3 +227,10 @@ Chaque mod sera converti en **liste de modifications** par rapport au jeu d'orig
 - `SectionMap.SeamPrompt` : « le décor continue sans interruption… sans pan de mur nu » au lieu de « un élément vertical (pilier…) au milieu », qui donnait de gros piliers et des pans de mur nus. Essayé aussi : bande à peine adoucie (±24 px) au lieu du dégradé flouté de `SeamInit` ➜ le modèle garde la coupure ; à écarter.
 - `SectionMap.Focus` : « ouverture vers le fond » remplacée par « grand élément du lieu contre le mur, aucune ouverture vers le fond » (couloirs en perspective).
 
+## Éditeur visuel et Cloudflare (0.3.3)
+
+- `Pages/VisualLevelEditor.cs` : fenêtre qui travaille sur une copie du `NewMapSpec` ; `Commit` ne reporte que les étapes, les flammes et le sol. `Grab`, `DragTo` et `Drop` sont séparés des évènements souris pour être rejoués en mode capture (`niveaux@visuel-N`, compte rendu dans `visuel.txt`).
+- `MapSpot` (dans `Levels/NewMap.cs`) : place relative à la zone de l'étape (X et profondeur de 0 à 1), bornée. `CrateSpots`, `GroundSpots` et `TrapSpots` sont nuls par défaut : place automatique, donc même fichier écrit qu'avant et `TweakEngineRevision` inchangée.
+- `MapSupports.Effective` renvoie des copies des flammes : l'éditeur lit `NewMapSpec.Lights` pour celles posées à la main.
+- Cloudflare (`AiClient.CloudflareDrawAsync`) : `POST accounts/{id}/ai/run/@cf/black-forest-labs/flux-2-klein-4b` en multipart (`prompt`, `width`, `height`, `seed`, `input_image_0`). Tronçons de 1 920 x 832, ou 1 920 x 1 408 en qualité haute (sans finition par morceaux).
+- Pas de zone masquée chez Cloudflare : le raccord est redessiné d'après une image de référence de 504 px au plus (`SeamEditPrompt`), et le simple fondu est gardé s'il se voit moins (`SeamVisibility`).

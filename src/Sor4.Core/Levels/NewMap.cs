@@ -37,6 +37,46 @@ public sealed class StopEnemy
 }
 
 /// <summary>
+/// Place d'un objet choisie à la main dans l'éditeur visuel, relative à la zone de combat de son étape :
+/// <see cref="X"/> de 0 (bord gauche de la zone) à 1 (bord droit), <see cref="Depth"/> de 0 (bas du sol) à 1 (haut du sol).
+/// L'objet suit donc l'étape quand on la déplace, et reste toujours dans la zone et sur le sol.
+/// </summary>
+public sealed class MapSpot
+{
+    public double X { get; set; } = 0.5;
+    public double Depth { get; set; } = 0.5;
+    public MapSpot Clone() => new() { X = X, Depth = Depth };
+
+    /// <summary>Marges gardées : un objet collé au bord de la zone ou du sol est difficile à atteindre en jeu.</summary>
+    public const double MinX = 0.04, MaxX = 0.96, MinDepth = 0.06, MaxDepth = 0.94;
+
+    static (double Low, double High) Floor(NewMapSpec s) =>
+        (NewMapBuilder.Bottom + s.FloorBottomPx / NewMapBuilder.PxPerUnit, NewMapBuilder.Bottom + s.FloorTopPx / NewMapBuilder.PxPerUnit);
+
+    /// <summary>Position en unités du jeu (bornée à la zone et au sol).</summary>
+    public (double X, double Y) ToGame(NewMapSpec s, MapStop stop)
+    {
+        var (low, high) = Floor(s);
+        return (NewMapBuilder.StopX(s, stop) + NewMapBuilder.ArenaWidth * Math.Clamp(X, MinX, MaxX), low + (high - low) * Math.Clamp(Depth, MinDepth, MaxDepth));
+    }
+
+    /// <summary>Place relative d'un point en unités du jeu (bornée).</summary>
+    public static MapSpot FromGame(NewMapSpec s, MapStop stop, double x, double y)
+    {
+        var (low, high) = Floor(s);
+        return new MapSpot
+        {
+            X = Math.Round(Math.Clamp((x - NewMapBuilder.StopX(s, stop)) / NewMapBuilder.ArenaWidth, MinX, MaxX), 4),
+            Depth = Math.Round(Math.Clamp((y - low) / Math.Max(0.01, high - low), MinDepth, MaxDepth), 4),
+        };
+    }
+
+    /// <summary>Le i-ème point de la liste s'il existe, sinon la place automatique.</summary>
+    public static (double X, double Y) Pick(List<MapSpot>? spots, int i, NewMapSpec s, MapStop stop, (double X, double Y) auto)
+        => spots != null && i < spots.Count && spots[i] != null ? spots[i].ToGame(s, stop) : auto;
+}
+
+/// <summary>
 /// Une étape d'une carte neuve : un arrêt de la caméra le long de la carte, où arrivent des ennemis.
 /// La caméra reste bloquée jusqu'à ce qu'ils soient tous battus.
 /// </summary>
@@ -72,6 +112,10 @@ public sealed class MapStop
     public TrapKind Trap { get; set; }
     /// <summary>Nombre de pièges (1 à 3) quand <see cref="Trap"/> n'est pas « aucun ».</summary>
     public int Traps { get; set; } = 2;
+    /// <summary>Places choisies dans l'éditeur visuel (0.3.3) : objets cassables, objets au sol, pièges. Null ou plus court = place automatique.</summary>
+    public List<MapSpot>? CrateSpots { get; set; }
+    public List<MapSpot>? GroundSpots { get; set; }
+    public List<MapSpot>? TrapSpots { get; set; }
 
     public int Total => Enemies.Sum(e => Math.Max(0, e.Count));
 
@@ -81,6 +125,8 @@ public sealed class MapStop
         GroupSize = GroupSize, DelaySeconds = DelaySeconds, Side = Side,
         Crates = Crates, CrateKind = CrateKind, Loot = Loot, LootItem = LootItem, Relay = Relay, Event = Event,
         GroundItems = GroundItems, GroundLoot = GroundLoot, GroundItem = GroundItem, Trap = Trap, Traps = Traps,
+        CrateSpots = CrateSpots?.Select(p => p.Clone()).ToList(), GroundSpots = GroundSpots?.Select(p => p.Clone()).ToList(),
+        TrapSpots = TrapSpots?.Select(p => p.Clone()).ToList(),
     };
 }
 
@@ -890,6 +936,7 @@ public static partial class NewMapBuilder
         {
             double x = x0 + (n == 1 ? span / 2 : span * i / (n - 1));
             double y = i % 2 == 0 ? yHigh : yLow;
+            (x, y) = MapSpot.Pick(stop.CrateSpots, i, s, stop, (x, y));
             list.Add((x, y, stop.CrateKind, loot.Count == 0 ? null : loot[i]));
         }
         return list;

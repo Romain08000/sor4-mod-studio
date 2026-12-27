@@ -11,9 +11,9 @@ namespace Sor4.Core.Ai;
 /// </summary>
 public sealed class AiSettings
 {
-    public const string None = "aucune", OpenAi = "openai", Anthropic = "anthropic", Local = "locale", Groq = "groq", Gemini = "gemini";
+    public const string None = "aucune", OpenAi = "openai", Anthropic = "anthropic", Local = "locale", Groq = "groq", Gemini = "gemini", Cloudflare = "cloudflare";
 
-    /// <summary>Qui dessine les cartes : aucune, openai ou locale.</summary>
+    /// <summary>Qui dessine les cartes : aucune, openai, locale ou cloudflare.</summary>
     public string ImageProvider { get; set; } = None;
     /// <summary>Qui imagine les niveaux (noms, décors, ennemis) : aucune (le logiciel seul), anthropic, openai ou locale.</summary>
     public string TextProvider { get; set; } = None;
@@ -38,6 +38,13 @@ public sealed class AiSettings
         if (LocalWidth == 1792 && LocalHeight == 768) { LocalWidth = 2048; LocalHeight = 880; }
         SizeRevision = 1;
     }
+    /// <summary>
+    /// Cloudflare Workers AI (gratuit : 10 000 « neurones » par jour, remis à zéro à 0 h UTC) : identifiant du compte
+    /// (32 caractères, affiché sur la page Workers AI du tableau de bord) et modèle d'images. Le jeton reste dans les clés chiffrées.
+    /// </summary>
+    public string CloudflareAccount { get; set; } = "";
+    public string CloudflareImageModel { get; set; } = CloudflareKlein4B;
+    public const string CloudflareKlein4B = "@cf/black-forest-labs/flux-2-klein-4b";
     public string OpenAiImageModel { get; set; } = "gpt-image-1";
     public string OpenAiTextModel { get; set; } = "gpt-4.1-mini";
     public string AnthropicModel { get; set; } = "claude-sonnet-4-5";
@@ -93,7 +100,7 @@ public sealed record ImageModelPreset(string Repo, string File, string? BaseRepo
 public sealed record LocalHardware(string? Gpu, double? VramGb, double? DiskFreeGb);
 
 /// <summary>Clés d'accès (jamais enregistrées dans l'état ni dans le dépôt).</summary>
-public sealed record AiKeys(string? OpenAi, string? Anthropic, string? Local, string? Groq = null, string? Gemini = null);
+public sealed record AiKeys(string? OpenAi, string? Anthropic, string? Local, string? Groq = null, string? Gemini = null, string? Cloudflare = null);
 
 /// <summary>Un modèle proposé par l'IA locale. <see cref="Loaded"/> : null = l'IA ne le dit pas.</summary>
 public sealed record LocalModel(string Id, string Name, bool IsImage, bool? Loaded);
@@ -115,7 +122,8 @@ public sealed class AiException : Exception
 public sealed class AiClient
 {
     public const string OpenAiBase = "https://api.openai.com", AnthropicBase = "https://api.anthropic.com",
-        GroqBase = "https://api.groq.com/openai", GeminiBase = "https://generativelanguage.googleapis.com/v1beta/openai";
+        GroqBase = "https://api.groq.com/openai", GeminiBase = "https://generativelanguage.googleapis.com/v1beta/openai",
+        CloudflareBase = "https://api.cloudflare.com/client/v4/accounts/";
     private readonly HttpClient _http;
     private readonly AiSettings _s;
     private readonly AiKeys _keys;
@@ -129,8 +137,21 @@ public sealed class AiClient
     {
         AiSettings.OpenAi => !string.IsNullOrWhiteSpace(_keys.OpenAi),
         AiSettings.Local => LocalBase() != null,
+        AiSettings.Cloudflare => !string.IsNullOrWhiteSpace(_keys.Cloudflare) && CloudflareAccountOk(_s.CloudflareAccount),
         _ => false,
     };
+
+    /// <summary>Identifiant de compte Cloudflare : 32 caractères hexadécimaux.</summary>
+    public static bool CloudflareAccountOk(string? id) => id != null && System.Text.RegularExpressions.Regex.IsMatch(id.Trim(), "^[0-9a-fA-F]{32}$");
+
+    /// <summary>Cloudflare : images plus hautes (1 920 x 1 408, la hauteur d'une carte, sans agrandissement) au lieu de 1 920 x 832.</summary>
+    public bool Tall { get; set; }
+
+    /// <summary>L'IA d'images peint une carte par tronçons avec raccords (IA locale, ou Cloudflare qui repeint d'après une image de référence).</summary>
+    public bool PaintsSections => CanChain || (_s.ImageProvider == AiSettings.Cloudflare && CanDraw);
+
+    /// <summary>Vrai si les jonctions sont repeintes d'après une image de référence (Cloudflare) et non par une zone masquée.</summary>
+    public bool EditsByReference => _s.ImageProvider == AiSettings.Cloudflare;
 
     public bool CanDesign => _s.TextProvider switch
     {
@@ -143,9 +164,13 @@ public sealed class AiClient
     };
 
     /// <summary>Taille d'une image demandée (une carte en assemble plusieurs).</summary>
-    public (int W, int H) ImageSize => _s.ImageProvider == AiSettings.Local
-        ? (Math.Clamp(_s.LocalWidth / 16 * 16, 256, 2048), Math.Clamp(_s.LocalHeight / 16 * 16, 256, 2048))
-        : (1536, 1024);
+    public (int W, int H) ImageSize => _s.ImageProvider switch
+    {
+        AiSettings.Local => (Math.Clamp(_s.LocalWidth / 16 * 16, 256, 2048), Math.Clamp(_s.LocalHeight / 16 * 16, 256, 2048)),
+        // 1 920 px au plus par côté chez Cloudflare ; 832 de haut garde la forme des tronçons de l'IA locale (2 048 x 880).
+        AiSettings.Cloudflare => Tall ? (1920, 1408) : (1920, 832),
+        _ => (1536, 1024),
+    };
 
     private string? LocalBase()
     {
@@ -428,6 +453,7 @@ public sealed class AiClient
     public async Task<byte[]> DrawAsync(string prompt, CancellationToken ct = default)
     {
         var (w, h) = ImageSize;
+        if (_s.ImageProvider == AiSettings.Cloudflare) return await CloudflareDrawAsync(prompt, null, Random.Shared.NextInt64(1, 1L << 31), w, h, ct);
         JsonObject body;
         string url, who;
         string? key;
@@ -469,6 +495,12 @@ public sealed class AiClient
     /// </summary>
     public async Task<byte[]> DrawFromAsync(string prompt, byte[] init, byte[]? mask, double strength, long seed, CancellationToken ct = default, int width = 0, int height = 0)
     {
+        if (_s.ImageProvider == AiSettings.Cloudflare)
+        {
+            var (cw, ch) = width > 0 && height > 0 ? (width, height) : ImageSize;
+            // Pas de zone masquée chez Cloudflare : l'esquisse sert d'image de référence (réduite sous 512 px), le masque est ignoré.
+            return await CloudflareDrawAsync(prompt, init.Length > 0 ? init : null, seed, cw, ch, ct);
+        }
         string b = LocalBase() ?? throw new AiException("Adresse de l'IA locale invalide.");
         var (w, h) = width > 0 && height > 0 ? (width, height) : ImageSize;
         var body = new JsonObject
@@ -496,6 +528,137 @@ public sealed class AiClient
         }
         catch (HttpRequestException) { /* la galerie garde l'image : sans gravité */ }
         return png;
+    }
+
+    // ---------- Cloudflare Workers AI ----------
+
+    /// <summary>Côté maximal d'une image de référence envoyée à FLUX.2 klein chez Cloudflare (« plus petite que 512 x 512 »).</summary>
+    public const int CloudflareRefMax = 504;
+
+    /// <summary>
+    /// Estimation des « neurones » Cloudflare pour une image de <paramref name="w"/> x <paramref name="h"/> avec FLUX.2 klein 4B :
+    /// 104,2 pour le premier mégapixel (facturé même en dessous), 104,2 par mégapixel suivant, 21,48 par mégapixel d'image de référence.
+    /// </summary>
+    public static double CloudflareNeurons(int w, int h, bool withReference = false)
+    {
+        double mp = w * (double)h / (1024 * 1024);
+        return 104.2 * Math.Max(1, mp) + (withReference ? 21.48 * (CloudflareRefMax * (double)CloudflareRefMax / (1024 * 1024)) : 0);
+    }
+
+    /// <summary>Part gratuite quotidienne de Cloudflare Workers AI.</summary>
+    public const int CloudflareFreeNeurons = 10_000;
+
+    /// <summary>
+    /// Neurones estimés pour une carte de <paramref name="width"/> px peinte chez Cloudflare : les tronçons, puis chaque raccord
+    /// redessiné (compté une fois et demie : un second essai quand le premier se voit encore).
+    /// </summary>
+    public static double CloudflareMapNeurons(int width, bool tall, int wanted, bool arena = false)
+    {
+        var (w, h) = tall ? (1920, 1408) : (1920, 832);
+        int n = arena ? 1 : Story.SectionMap.Plan(width, wanted, w, h, Levels.NewMapBuilder.MinWidthPx, Levels.NewMapBuilder.MaxWidthPx).Sections;
+        return n * CloudflareNeurons(w, h) + Math.Max(0, n - 1) * 1.5 * CloudflareNeurons(Story.SectionMap.SeamWindow, h, withReference: true);
+    }
+
+    /// <summary>Formulaire envoyé à Cloudflare (sans le jeton) : sert aussi aux tests.</summary>
+    public static MultipartFormDataContent CloudflareForm(string prompt, byte[]? reference, long seed, int w, int h)
+    {
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent(prompt, Encoding.UTF8), "prompt" },
+            { new StringContent((Math.Clamp(w, 256, 1920) / 16 * 16).ToString(System.Globalization.CultureInfo.InvariantCulture)), "width" },
+            { new StringContent((Math.Clamp(h, 256, 1920) / 16 * 16).ToString(System.Globalization.CultureInfo.InvariantCulture)), "height" },
+            { new StringContent((seed & 0x7FFFFFFF).ToString(System.Globalization.CultureInfo.InvariantCulture)), "seed" },
+        };
+        if (reference != null)
+        {
+            var img = new ByteArrayContent(reference);
+            img.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+            form.Add(img, "input_image_0", "reference.png");
+        }
+        return form;
+    }
+
+    async Task<byte[]> CloudflareDrawAsync(string prompt, byte[]? reference, long seed, int w, int h, CancellationToken ct)
+    {
+        if (!CanDraw) throw new AiException("Cloudflare : il manque l'identifiant du compte ou le jeton (Réglages ➜ 🤖 Intelligence artificielle).");
+        if (reference != null) reference = Textures.TextureCodec.EncodePng(Story.SectionMap.Fit(Textures.TextureCodec.DecodePng(reference), CloudflareRefMax));
+        string url = CloudflareBase + _s.CloudflareAccount.Trim() + "/ai/run/" + (string.IsNullOrWhiteSpace(_s.CloudflareImageModel) ? AiSettings.CloudflareKlein4B : _s.CloudflareImageModel.Trim());
+        for (int attempt = 0; ; attempt++)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = CloudflareForm(prompt, reference, seed, w, h) };
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _keys.Cloudflare!.Trim());
+            HttpResponseMessage res;
+            try { res = await _http.SendAsync(req, ct); }
+            catch (HttpRequestException ex) { throw new AiException($"Cloudflare injoignable : {ex.Message}", ex); }
+            catch (TaskCanceledException ex) when (!ct.IsCancellationRequested) { throw new AiException("Cloudflare ne répond pas (délai dépassé).", ex); }
+            using (res)
+            {
+                string txt = await res.Content.ReadAsStringAsync(ct);
+                if (res.IsSuccessStatusCode && CloudflareImage(txt) is { } img) return img;
+                var err = CloudflareError((int)res.StatusCode, txt);
+                if (attempt < 2 && (int)res.StatusCode is 500 or 502 or 503 or 504 && !err.Contains("part gratuite"))
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(attempt == 0 ? 4 : 10), ct);
+                    continue;
+                }
+                throw new AiException(err);
+            }
+        }
+    }
+
+    /// <summary>Image d'une réponse Cloudflare (« result.image » en base64), ou null.</summary>
+    public static byte[]? CloudflareImage(string json)
+    {
+        try
+        {
+            var n = JsonNode.Parse(json);
+            string? b64 = n?["result"]?["image"]?.GetValue<string>() ?? n?["image"]?.GetValue<string>();
+            return string.IsNullOrEmpty(b64) ? null : Convert.FromBase64String(b64);
+        }
+        catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException) { return null; }
+    }
+
+    /// <summary>Message clair en français pour une erreur de Cloudflare (part gratuite épuisée, jeton ou compte refusé…).</summary>
+    public static string CloudflareError(int status, string json)
+    {
+        string detail = json;
+        try
+        {
+            var n = JsonNode.Parse(json);
+            if (n?["errors"] is JsonArray { Count: > 0 } errs) detail = string.Join(" ; ", errs.Select(e => $"{e?["code"]} {e?["message"]}".Trim()));
+        }
+        catch (JsonException) { }
+        if (detail.Length > 300) detail = detail[..300] + "…";
+        string low = detail.ToLowerInvariant();
+        if (low.Contains("4006") || low.Contains("daily free allocation") || low.Contains("neurons"))
+            return "Cloudflare : la part gratuite du jour (10 000 neurones) est épuisée. Elle revient chaque jour à 1 h du matin (2 h en été, heure de Paris). " +
+                   "Les cartes déjà finies sont gardées ; relancez celle-ci demain.";
+        return status switch
+        {
+            401 or 403 => $"Cloudflare a refusé le jeton ({status}) : vérifiez qu'il a les droits « Workers AI » (modèle « Workers AI » à la création du jeton). Détail : {detail}",
+            404 => $"Cloudflare : compte ou modèle introuvable ({status}). Vérifiez l'identifiant du compte (32 caractères). Détail : {detail}",
+            429 => $"Cloudflare : trop de demandes pour le moment ({status}), réessayez dans une minute. Détail : {detail}",
+            _ => $"Cloudflare a refusé la demande ({status}) : {detail}",
+        };
+    }
+
+    /// <summary>Vérifie l'identifiant et le jeton Cloudflare sans dépenser de neurones (liste des modèles d'images).</summary>
+    public async Task<string?> TestCloudflareAsync(CancellationToken ct = default)
+    {
+        if (!CloudflareAccountOk(_s.CloudflareAccount)) return "L'identifiant du compte doit faire 32 caractères (chiffres et lettres a à f).";
+        if (string.IsNullOrWhiteSpace(_keys.Cloudflare)) return "Il manque le jeton Cloudflare.";
+        using var req = new HttpRequestMessage(HttpMethod.Get, CloudflareBase + _s.CloudflareAccount.Trim() + "/ai/models/search?task=Text-to-Image&per_page=50");
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _keys.Cloudflare.Trim());
+        try
+        {
+            using var res = await _http.SendAsync(req, ct);
+            string txt = await res.Content.ReadAsStringAsync(ct);
+            if (!res.IsSuccessStatusCode) return CloudflareError((int)res.StatusCode, txt);
+            string model = string.IsNullOrWhiteSpace(_s.CloudflareImageModel) ? AiSettings.CloudflareKlein4B : _s.CloudflareImageModel.Trim();
+            return txt.Contains(model.Replace("/", "\\/"), StringComparison.OrdinalIgnoreCase) || txt.Contains(model, StringComparison.OrdinalIgnoreCase)
+                ? null : $"Connexion réussie, mais le modèle {model} n'est pas proposé sur ce compte.";
+        }
+        catch (HttpRequestException ex) { return "Cloudflare injoignable : " + ex.Message; }
     }
 
     // ---------- Texte ----------

@@ -34,6 +34,14 @@ public static class QualityBox
         {
             var chosen = ai.ImageProvider == AiSettings.Local ? ImageModelPreset.Find(ai.LocalImageModel) : null;
             var widths = maps();
+            if (ai.ImageProvider == AiSettings.Cloudflare && widths.Count > 0)
+            {
+                double Cf(bool high) => widths.Sum(w => Sor4.Core.Ai.AiClient.CloudflareMapNeurons(w, high, arena ? 0 : ai.ImagesPerMap, arena));
+                time.Text = $"🆓 Cloudflare : environ {Cf(box.IsChecked == true):N0} neurones sur les 10 000 gratuits par jour" +
+                            (box.IsChecked == true ? $" (sans la qualité haute : {Cf(false):N0})" : $" (avec la qualité haute : {Cf(true):N0})") +
+                            ". Qualité haute : chaque image est peinte directement à la hauteur de la carte.";
+                return;
+            }
             if (chosen == null || widths.Count == 0)
             {
                 time.Text = ai.ImageProvider == AiSettings.Local ? "⏱️ Temps estimé : inconnu pour ce modèle d'images." : "⏱️ La qualité haute ne concerne que l'IA locale (Unsloth Studio).";

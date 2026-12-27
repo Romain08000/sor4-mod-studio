@@ -62,7 +62,8 @@ public sealed class MapPainter(AiClient client, Action<string> busy, Action<stri
         if (await client.SeamModelAsync() is { } seamModel && await client.EnsureLoadedAsync(seamModel, busy))
             log($"IA locale : {seamModel.Short} chargé pour repeindre les jonctions des tronçons.");
         var joins = SectionMap.Joins(n, w);
-        string prompt = SectionMap.SeamPrompt(scene, style);
+        bool byRef = client.EditsByReference;
+        string prompt = byRef ? SectionMap.SeamEditPrompt(scene, style) : SectionMap.SeamPrompt(scene, style);
         int ok = 0;
         for (int k = 0; k < joins.Count; k++)
         {
@@ -74,6 +75,15 @@ public sealed class MapPainter(AiClient client, Action<string> busy, Action<stri
                 byte[] mask = await Task.Run(() => TextureCodec.EncodePng(SectionMap.SeamMask(ww, strip.Height, center)));
                 // Deux tirages au plus : le second seulement si la jonction reste visible (cassure ou pan uni), on garde le meilleur.
                 RgbaImage? best = null; double bestScore = double.MaxValue;
+                // Par référence (Cloudflare), l'image redessinée peut se décaler : le simple fondu sert d'étalon, et gagne s'il se voit moins.
+                double fadeScore = double.MaxValue;
+                if (byRef)
+                    fadeScore = await Task.Run(() =>
+                    {
+                        var probe = new RgbaImage(strip.Width, strip.Height, (byte[])strip.Pixels.Clone(), strip.Premultiplied);
+                        SectionMap.CrossFade(probe, joins[k]);
+                        return SectionMap.SeamVisibility(probe, joins[k]);
+                    });
                 for (int attempt = 0; attempt < 2 && bestScore > SectionMap.SeamRetryAbove; attempt++)
                 {
                     var win = await Task.Run(() => TextureCodec.EncodePng(SectionMap.SeamInit(original, center, shift: attempt == 0 ? 1.0 : 0.6)));
@@ -89,6 +99,12 @@ public sealed class MapPainter(AiClient client, Action<string> busy, Action<stri
                     });
                     if (attempt > 0) log($"Raccord {k + 1} : second tirage, visibilité {bestScore:0.0} ➜ {score:0.0}.");
                     if (score < bestScore) { best = trial; bestScore = score; }
+                }
+                if (byRef && fadeScore <= bestScore)
+                {
+                    log($"Raccord {k + 1} : simple fondu gardé (visibilité {fadeScore:0.0}, contre {bestScore:0.0} pour l'image redessinée).");
+                    SectionMap.CrossFade(strip, joins[k]);
+                    continue;
                 }
                 await Task.Run(() => SectionMap.PasteSeam(strip, x0, best!, center));
                 ok++;

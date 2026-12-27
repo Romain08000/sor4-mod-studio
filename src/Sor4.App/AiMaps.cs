@@ -12,22 +12,22 @@ public static class AiMaps
     public static async Task<RgbaImage> DrawAsync(string scene, int width, IProgress<double>? progress, string? title = null, bool arena = false)
     {
         var client = AiKeyStore.Client();
-        if (!client.CanDraw) throw new InvalidOperationException("Aucune IA d'images n'est prête : réglez-la dans Réglages ➜ 🤖 Intelligence artificielle (IA locale avec son adresse, ou OpenAI avec sa clé).");
+        if (!client.CanDraw) throw new InvalidOperationException("Aucune IA d'images n'est prête : réglez-la dans Réglages ➜ 🤖 Intelligence artificielle (IA locale avec son adresse, Cloudflare gratuit avec son compte, ou OpenAI avec sa clé).");
         // Le modèle choisi (FLUX.3, 9B ou 4B) est chargé s'il ne l'est pas : sinon l'IA dessinerait avec un autre sans le dire.
         void Busy(string t) => MainWindow.Instance.SetBusyText(t);
         if (await client.EnsureImageModelAsync(Busy))
             Services.Log($"IA locale : modèle d'images {Services.Studio?.State.Ai.LocalImageModel} chargé avant de dessiner.");
+        string mode = Services.Studio?.State.Ai.HdFinish ?? Sor4.Core.Ai.AiSettings.HdAll;
+        bool high = mode == Sor4.Core.Ai.AiSettings.HdAll || (mode == Sor4.Core.Ai.AiSettings.HdArenas && arena);
+        // Cloudflare : la qualité haute peint directement à la hauteur de la carte (pas de repassage par morceaux).
+        client.Tall = high;
         var (w, h) = client.ImageSize;
         string style = Services.Studio?.State.Ai.CustomImageStyle ?? "";
         int minW = arena ? NewMapBuilder.ArenaMinWidthPx : NewMapBuilder.MinWidthPx, maxW = arena ? NewMapBuilder.ArenaMaxWidthPx : NewMapBuilder.MaxWidthPx;
         int target = Math.Clamp(width, minW, maxW);
         int wanted = arena ? 1 : Services.Studio?.State.Ai.ImagesPerMap ?? 0;
-        if (client.CanChain)
-        {
-            string mode = Services.Studio?.State.Ai.HdFinish ?? Sor4.Core.Ai.AiSettings.HdAll;
-            bool high = mode == Sor4.Core.Ai.AiSettings.HdAll || (mode == Sor4.Core.Ai.AiSettings.HdArenas && arena);
-            return await new MapPainter(client, Busy, Services.Log).SectionsAsync(scene, target, wanted, style, title, arena, high, minW, maxW, progress);
-        }
+        if (client.PaintsSections)
+            return await new MapPainter(client, Busy, Services.Log).SectionsAsync(scene, target, wanted, style, title, arena, high && client.CanChain, minW, maxW, progress);
         int parts = wanted > 0 ? Math.Clamp(wanted, 1, 12) : StoryGenerator.PartsFor(width, w, h);
         if (arena) parts = 1;
         var images = new List<RgbaImage>();
