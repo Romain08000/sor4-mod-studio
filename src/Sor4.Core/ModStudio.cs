@@ -70,6 +70,8 @@ public sealed class StudioState
     public List<Sor4.Core.Levels.CustomLevel> Levels { get; set; } = new();
     /// <summary>Survies personnalisées enregistrées (celle qui est jouée est dans Settings.Survival).</summary>
     public List<Sor4.Core.Survival.CustomSurvival> Survivals { get; set; } = new();
+    /// <summary>Personnages créés (ceux qui sont dans le jeu sont dans Settings.Characters).</summary>
+    public List<Sor4.Core.Characters.NewCharacter> Characters { get; set; } = new();
     /// <summary>Réglages de l'IA (sans les clés, rangées à part et chiffrées).</summary>
     public Sor4.Core.Ai.AiSettings Ai { get; set; } = new();
     /// <summary>Dossier des niveaux choisi dans Réglages (null = Documents\SOR4 Mod Studio\Niveaux).</summary>
@@ -340,6 +342,10 @@ public sealed class ModStudio
         else
         {
             var bf = Bigfile.Load(basePath);
+            // Même règle pour un nouveau personnage : toutes ses images doivent exister avant la première écriture.
+            foreach (var c in settings.Characters)
+                if (Sor4.Core.Characters.NewCharacterBuilder.Missing(bf, c, CharacterDir(c.Id)) is { Count: > 0 } lost)
+                    throw new FileNotFoundException($"Personnage « {c.Name} » : {lost.Count} image(s) introuvable(s). Recréez-le ou retirez-le (page Personnages). Rien n'a été changé dans le jeu.");
             report = TweakEngine.Apply(bf, settings);
             byte[] raw = bf.ToRaw();
             byte[] compressed = Bigfile.Compress(raw);
@@ -351,13 +357,23 @@ public sealed class ModStudio
             Bigfile.ParseRaw(reread);
             sha = FileHash.Sha256(compressed);
         }
-        bool hadMaps = State.Settings.Levels.Any(l => l.Map != null);
+        bool hadMaps = State.Settings.Levels.Any(l => l.Map != null) || State.Settings.Characters.Count > 0;
         State.Settings = settings.Clone();
         State.SettingsEngineRevision = TweakEngineRevision;
         State.LastWritten[BigfileRel] = sha;
         SaveState();
         // Images des cartes neuves : ajoutées aux textures du jeu (ou retirées s'il n'y en a plus).
-        if (hadMaps || settings.Levels.Any(l => l.Map != null)) RebuildTextures();
+        if (hadMaps || settings.Characters.Count > 0 || settings.Levels.Any(l => l.Map != null))
+        {
+            try { RebuildTextures(); }
+            catch when (settings.Characters.Count > 0)
+            {
+                // Un personnage sans ses images ferait planter le jeu : on le retire, le reste des réglages est gardé.
+                var safe = settings.Clone(); safe.Characters.Clear();
+                try { ApplySettings(safe); } catch { /* l'erreur d'origine est plus utile */ }
+                throw;
+            }
+        }
         return new ApplyResult(report, sha, new FileInfo(Game.BigfilePath).Length, basePath);
     }
 
@@ -714,7 +730,45 @@ public sealed class ModStudio
                 report.Warnings.Add($"Niveau « {lv.Name} » : image de la carte illisible ({ex.Message}).");
             }
         }
+        foreach (var c in State.Settings.Characters)
+            all.AddRange(Sor4.Core.Characters.NewCharacterBuilder.BuildTextures(c.Id, CharacterDir(c.Id)));
         return all;
+    }
+
+    // ---------- Nouveaux personnages ----------
+
+    /// <summary>Dossier d'un personnage créé : ses images, son portrait, sa case et son visage.</summary>
+    public string CharacterDir(string id) => Path.Combine(Paths.Root, "personnages", "nouveaux", id);
+
+    /// <summary>Enregistre un personnage déjà préparé (images dans <see cref="CharacterDir"/>) et le met dans le jeu.</summary>
+    public void AddCharacter(Sor4.Core.Characters.NewCharacter c, string? replaces = null)
+    {
+        var s = State.Settings.Clone();
+        s.Characters.RemoveAll(x => x.Id == c.Id || x.Id == replaces);
+        s.Characters.Add(c.Clone());
+        ApplySettings(s);
+        State.Characters.RemoveAll(x => x.Id == c.Id || x.Id == replaces);
+        State.Characters.Add(c.Clone());
+        SaveState();
+        if (replaces != null && replaces != c.Id && Directory.Exists(CharacterDir(replaces))) Directory.Delete(CharacterDir(replaces), true);
+    }
+
+    /// <summary>Retire un personnage du jeu ; il reste dans la liste et peut être remis.</summary>
+    public void RemoveCharacterFromGame(string id)
+    {
+        if (State.Settings.Characters.All(c => c.Id != id)) return;
+        var s = State.Settings.Clone();
+        s.Characters.RemoveAll(c => c.Id == id);
+        ApplySettings(s);
+    }
+
+    /// <summary>Retire un personnage du jeu et efface ses images.</summary>
+    public void DeleteCharacter(string id)
+    {
+        RemoveCharacterFromGame(id);
+        State.Characters.RemoveAll(c => c.Id == id);
+        SaveState();
+        if (Directory.Exists(CharacterDir(id))) Directory.Delete(CharacterDir(id), true);
     }
 
     /// <summary>Vrai si des cartes neuves ont besoin de leurs images dans les textures du jeu.</summary>
@@ -778,7 +832,7 @@ public sealed class ModStudio
     {
         EnsureNotRunning();
         var report = Backups.RestoreAll(Game, useVanillaBigfile: true, progress);
-        State = new StudioState { Base = State.Base, Stories = State.Stories, Levels = State.Levels, Survivals = State.Survivals, Ai = State.Ai, LevelsFolder = State.LevelsFolder }; // les histoires, niveaux, survies et réglages d'IA restent enregistrés
+        State = new StudioState { Base = State.Base, Stories = State.Stories, Levels = State.Levels, Survivals = State.Survivals, Characters = State.Characters, Ai = State.Ai, LevelsFolder = State.LevelsFolder }; // les histoires, niveaux, survies et réglages d'IA restent enregistrés
         SaveState();
         return report;
     }

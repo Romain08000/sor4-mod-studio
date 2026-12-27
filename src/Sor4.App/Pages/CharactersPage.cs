@@ -11,7 +11,7 @@ using Sor4.Core.Textures;
 namespace Sor4.App.Pages;
 
 /// <summary>Assistant d'apparence : nouvelles couleurs ou vos propres images pour une tenue d'un personnage.</summary>
-public sealed class CharactersPage : UserControl, IRefreshable
+public sealed partial class CharactersPage : UserControl, IRefreshable
 {
     private readonly StackPanel _root = new();
     private TextureIndex? _index;
@@ -41,14 +41,14 @@ public sealed class CharactersPage : UserControl, IRefreshable
         var studio = Services.Studio;
         if (studio == null) { _root.Children.Add(Ui.Empty("🔍", "Choisissez d'abord le dossier du jeu dans l'Accueil.")); return; }
         _root.Children.Add(Ui.Muted("Lecture des images du jeu… ⏳"));
-        try { await Task.Run(() => { _index = studio.LoadTextureIndex(); _outfits = CharacterLook.ListOutfits(_index); }); }
+        try { await Task.Run(() => { _index = studio.LoadTextureIndex(); _outfits = CharacterLook.ListOutfits(_index); _sources = NewCharacterBuilder.Sources(studio.LoadBase()); }); }
         catch (Exception ex) { _root.Children.RemoveAt(1); _root.Children.Add(Ui.Empty("😕", "Images du jeu illisibles : " + ex.Message)); return; }
         _root.Children.RemoveAt(1);
         if (_outfits.Count == 0) { _root.Children.Add(Ui.Empty("🖼️", "Aucune tenue de personnage trouvée dans les fichiers du jeu.")); return; }
 
         _root.Children.Add(Ui.Muted("Donnez une nouvelle apparence à un personnage : de nouvelles couleurs en quelques clics, ou vos propres images. " +
                                     "Les coups et les animations restent ceux du personnage. La nouvelle apparence remplace une de ses tenues : " +
-                                    "choisissez-la dans le jeu, à la sélection du personnage. Pour revenir en arrière, désactivez le mod dans la page Mods."));
+                                    "choisissez-la dans le jeu, à la sélection du personnage. Vous pouvez aussi créer un personnage en plus, sans rien remplacer (étape ④). Pour revenir en arrière, désactivez le mod dans la page Mods."));
 
         // 1. Personnage et tenues
         _character = new ComboBox { Name = "Personnage", Width = 260, ItemsSource = _outfits.Select(o => o.Character).Distinct().ToList(), SelectedIndex = 0 };
@@ -105,6 +105,7 @@ public sealed class CharactersPage : UserControl, IRefreshable
             Ui.Row(Ui.Button("📤 Exporter les images à retoucher", async (_, _) => await ExportAsync()),
                    Ui.Button("📥 Installer mes images retouchées…", async (_, _) => await InstallFolderAsync()))), Ui.Res("J3")));
 
+        _root.Children.Add(NewCharacterCard());
         FillOutfits();
     }
 
@@ -129,6 +130,7 @@ public sealed class CharactersPage : UserControl, IRefreshable
         var studio = Services.Studio; var src = Source;
         if (studio == null || src == null || _index == null) return;
         _parts.Clear(); _current = null;
+        SyncNewCharacter();
         // Tenue « palette » (personnages rétro) : l'aperçu montre le personnage de la tenue d'origine, couleurs approximatives.
         var shown = src.IsPalette ? _outfits.FirstOrDefault(o => o.Character == src.Character && o.Variant == 0) ?? src : src;
         string name = CharacterLook.PreviewName(_index, shown.Folder);

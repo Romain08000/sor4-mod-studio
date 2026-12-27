@@ -1094,6 +1094,8 @@ public static partial class NewMapBuilder
         foreach (int field in new[] { 1, 2 })
             foreach (var a in list)
             {
+                // Le jeu plante au démarrage sur une entrée sans dépendance (image vide) : il ne les inscrit jamais.
+                if (!a.Deps.Any()) continue;
                 var e = new ProtoMessage();
                 e.Insert(ProtoField.CreateMessage(1, Key(a.Name, a.Type)));
                 foreach (var d in a.Deps.Distinct()) e.Fields.Add(ProtoField.CreateMessage(2, Key(d.Name, d.Type)));

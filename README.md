@@ -66,6 +66,7 @@
 | 🤖 | **IA (facultatif)** | IA locale (FLUX.3 klein, FLUX.2 klein 9B ou 4B, conseillé selon votre carte graphique et chargé automatiquement dans Unsloth Studio ; niveaux peints par tronçons variés, raccords repeints, case « Qualité haute » avec temps estimé), OpenAI pour dessiner les décors ; 🆓 Groq ou Gemini (gratuits), Claude, OpenAI ou IA locale pour imaginer les niveaux. 🆓 Cloudflare Workers AI (gratuit, limite par jour) peut prendre les demandes longues, courtes ou toutes, pour les images comme pour les textes. Clés chiffrées sur le PC. |
 | 📝 | **Demande envoyée à l'IA** | Visible (grisée) et modifiable : demande de conception d'une histoire, style des images. Un clic pour revenir à la demande automatique. |
 | 📖 | **Histoire perso** | Le menu principal du jeu gagne **HISTOIRE PERSO** et **NIVEAUX PERSO** (vrais noms des chapitres), sous HISTOIRE et CHOIX DU NIVEAU qui restent d'origine. Ajout en mémoire au lancement, sans modifier SOR4.exe. |
+| 🌟 | **Personnage en plus** | Un nouveau personnage dans la sélection, sans remplacer personne : nom, vie, force, couleurs, portrait. Il reprend les coups d'un personnage du jeu. |
 | 👥 | **Joueurs (1 à 4)** | Une carte par joueur (J1 bleu, J2 rouge, J3 vert, J4 jaune) : humain ou bot, personnage, vie, armes. |
 | 🤖 | **Bots « Rage Bots »** | Si le mod tiers Rage Bots est installé : choix des bots, de leur personnage, tenue, agressivité, niveau et comportement. |
 | ⬆️ | **Mises à jour** | Vérification au démarrage ; un clic télécharge, vérifie l'empreinte et remplace l'exe, puis redémarre. |
@@ -104,7 +105,6 @@
 
 Voir [PHASES.md](PHASES.md) et le [journal des modifications](CHANGELOG.md). Prochaines étapes :
 - reprise en Survie avec une question dans le jeu (« Reprendre ? ») ;
-- personnage entièrement nouveau (nom, place dans le menu, coups) ;
 - liens `nxm://` de Nexus Mods ;
 - arènes de Survie : importer une arène (carte ou image), comme pour les niveaux, et y placer objets (tonneaux, armes…), décors (boules, rochers…) et événements (volcans, flammes…) ;
 - éditeur de carte (niveaux et arènes) : un onglet dédié pour placer précisément, à la souris, objets, décors et événements sur la carte.

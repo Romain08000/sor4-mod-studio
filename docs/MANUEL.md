@@ -244,6 +244,18 @@ Ouvrez **🎨 Personnages** pour donner une nouvelle apparence à un personnage.
 
 Pour les personnages de SOR1, SOR2 et SOR3, les tenues 2 à 4 ne sont qu'une palette de couleurs : l'aperçu part des couleurs d'origine et le résultat en jeu peut différer un peu.
 
+### 10.1 Créer un personnage en plus 🌟 (0.3.7)
+Il s'ajoute à la sélection du personnage, à droite de Shiva. Le personnage dont il part ne change pas.
+
+1. En ①, choisissez le personnage de départ et une tenue. Il donne ses coups et ses animations.
+2. En ②, changez ses couleurs si vous le voulez.
+3. En ④, donnez-lui un **nom** (12 caractères au plus, affiché en majuscules sans accent), sa **vie** (50 à 300), sa **force** (50 à 150 %) et dites s'il peut ramasser les armes.
+4. Cliquez sur **🌟 Créer ce personnage**. Comptez une à deux minutes : toutes ses images sont préparées.
+
+Son portrait, sa case et son visage sont dessinés à partir de sa pose. Il y a quatre personnages en plus au maximum dans le jeu. Sous le bouton, chaque personnage créé peut être **retiré du jeu**, **remis** ou **supprimé**. Si une partie avait été commencée avec un personnage retiré, le jeu demande d'en choisir un autre.
+
+Avec une tenue « palette » (SOR1, SOR2, SOR3), ce sont les images d'origine du personnage qui sont utilisées.
+
 ## 11. Créer un niveau 🛠️
 Un niveau se joue sur une **carte entièrement neuve** : rien n'est repris des niveaux du jeu (ni décor, ni ennemis). Ouvrez **🛠️ Niveaux** : la liste de vos niveaux est à gauche, le niveau choisi s'affiche à droite. Cliquer sur un autre niveau ne change que la partie droite. **➕ Créer un niveau** en ajoute un (l'🧙 Assistant peut aussi le préparer).
 
@@ -558,4 +570,4 @@ L'IA ne touche jamais aux règles du jeu : les ennemis, étapes, objets et boss 
 - Demander « Reprendre ? » dans le jeu en Survie (la reprise est automatique pour l'instant).
 - Ajouter un vrai nouveau mode au menu du jeu (la Survie personnalisée remplace la Survie d'origine tant qu'elle est choisie).
 - Ouvrir directement les liens « Mod Manager Download » de Nexus Mods.
-- Créer un personnage entièrement nouveau, avec son nom et ses coups (pour l'instant : nouvelle apparence d'une tenue).
+- Dessiner de nouveaux coups ou de nouvelles animations : un personnage en plus reprend ceux d'un personnage du jeu.

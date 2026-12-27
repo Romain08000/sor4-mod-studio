@@ -54,6 +54,9 @@ public sealed class TweakSettings
     /// <summary>Survie jouée dans le mode Survie (null = Survie d'origine).</summary>
     public Sor4.Core.Survival.CustomSurvival? Survival { get; set; }
 
+    /// <summary>Personnages ajoutés à la sélection (page Personnages).</summary>
+    public List<Sor4.Core.Characters.NewCharacter> Characters { get; set; } = new();
+
     public const double MinHealthMultiplier = 0.5;
     public const double MaxHealthMultiplier = 3.0;
 
@@ -61,7 +64,7 @@ public sealed class TweakSettings
                              && HealthByCharacter.Values.All(v => Math.Abs(v - 1.0) < 1e-9)
                              && Math.Abs(FoodMultiplier - 1.0) < 1e-9 && Math.Abs(WeaponDurabilityMultiplier - 1.0) < 1e-9
                              && Math.Abs(EnemyDamageMultiplier - 1.0) < 1e-9 && Math.Abs(EnemyHealthMultiplier - 1.0) < 1e-9
-                             && Story == null && Levels.Count == 0 && Survival == null;
+                             && Story == null && Levels.Count == 0 && Survival == null && Characters.Count == 0;
 
     public TweakSettings Clone() => new()
     {
@@ -77,6 +80,7 @@ public sealed class TweakSettings
         Story = Story?.Clone(),
         Levels = Levels.Select(l => l.Clone()).ToList(),
         Survival = Survival?.Clone(),
+        Characters = Characters.Select(c => c.Clone()).ToList(),
     };
 
     /// <summary>Raccourci « Armes pour tous » : coche tous les jouables connus.</summary>
@@ -563,6 +567,7 @@ public static class TweakEngine
             list.Add(new PickupTweak(s.FoodMultiplier, s.WeaponDurabilityMultiplier));
         if (Math.Abs(s.EnemyDamageMultiplier - 1.0) > 1e-9 || Math.Abs(s.EnemyHealthMultiplier - 1.0) > 1e-9)
             list.Add(new EnemyTweak(s.EnemyDamageMultiplier, s.EnemyHealthMultiplier));
+        if (s.Characters.Count > 0) list.Insert(0, new Sor4.Core.Characters.NewCharactersTweak(s.Characters)); // en premier : part des valeurs du jeu, pas des réglages
         if (s.Levels.Count > 0) list.Add(new Sor4.Core.Levels.LevelsTweak(s.Levels)); // avant l'histoire, qui s'y réfère
         if (s.Story != null) list.Add(new Sor4.Core.Story.StoryTweak(s.Story.Chapters, s.Levels));
         if (s.Survival != null) list.Add(new Sor4.Core.Survival.SurvivalTweak(s.Survival, s.Levels));

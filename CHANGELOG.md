@@ -5,6 +5,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.3.7] - 2026-12-27
+
+### Ajouté
+- 🌟 **Créer un personnage en plus** (page Personnages, étape ④) : il s'ajoute à droite de Shiva à la sélection du personnage, sans remplacer personne. Il reprend les coups et les animations d'un des 21 personnages du jeu, avec son propre nom, sa vie, sa force, ses couleurs, son portrait et son visage dans la barre de vie. Quatre au plus dans le jeu.
+- Chaque personnage créé peut être retiré du jeu, remis ou supprimé depuis la même page. Une partie commencée avec un personnage retiré se reprend avec un autre.
+
+### Corrigé
+- Une image vide inscrite dans la liste des dépendances du jeu le faisait planter au démarrage : le logiciel n'en inscrit plus.
+
 ## [0.3.6] - 2026-12-27
 
 ### Ajouté
