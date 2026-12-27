@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.3.8] - 2026-12-27
+
+### Ajouté
+- 🔗 **Télécharger directement depuis Nexus Mods** (page Mods) : un clic sur « Mod Manager Download » sur la page d'un mod l'amène dans votre bibliothèque. Un compte gratuit suffit ; il faut coller une fois sa clé personnelle et autoriser le logiciel à ouvrir ces liens.
+- Rien n'est téléchargé sans votre accord. Les liens des autres jeux sont transmis au logiciel qui s'en occupait avant (Vortex par exemple), et l'association se retire du même endroit.
+- La clé personnelle est chiffrée pour votre compte Windows, comme celles des IA.
+
 ## [0.3.7] - 2026-12-27
 
 ### Ajouté

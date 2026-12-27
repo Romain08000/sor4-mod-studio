@@ -131,6 +131,17 @@ Formats acceptés : **.zip**, **.7z** et **.rar**. Les archives protégées par 
    - **glissez-déposez** le fichier dans la fenêtre de SOR4 Mod Studio, n'importe où ;
    - ou cliquez sur **📦 Importer une archive…** et choisissez le fichier.
 
+**Sans passer par le téléchargement manuel 🔗 (0.3.8)**
+
+À faire une seule fois, dans **Mods → 📚 Ma bibliothèque → 🔗 Télécharger directement depuis Nexus Mods** :
+1. Cliquez sur **🌐 Créer ma clé sur Nexus Mods**. Connectez-vous, puis copiez la clé personnelle en bas de la page. Un compte gratuit suffit.
+2. Collez-la dans le logiciel et cliquez sur **💾 Vérifier et enregistrer la clé**.
+3. Cliquez sur **🔗 Ouvrir les liens Nexus avec ce logiciel**.
+
+Ensuite, sur la page d'un mod, cliquez sur **Mod Manager Download**, puis sur **Slow download** avec un compte gratuit. Le logiciel affiche le nom du mod et demande votre accord avant de le télécharger.
+
+Le lien est provisoire : s'il a expiré, cliquez de nouveau sur la page du mod. Si vous déplacez ou renommez l'exe, refaites l'étape 3.
+
 ### 7.3 Ma bibliothèque 📚
 ![Ma bibliothèque de mods](images/capture-bibliotheque.png)
 
@@ -569,5 +580,4 @@ L'IA ne touche jamais aux règles du jeu : les ennemis, étapes, objets et boss 
 ## 16. Ce que le logiciel ne fait pas encore
 - Demander « Reprendre ? » dans le jeu en Survie (la reprise est automatique pour l'instant).
 - Ajouter un vrai nouveau mode au menu du jeu (la Survie personnalisée remplace la Survie d'origine tant qu'elle est choisie).
-- Ouvrir directement les liens « Mod Manager Download » de Nexus Mods.
 - Dessiner de nouveaux coups ou de nouvelles animations : un personnage en plus reprend ceux d'un personnage du jeu.

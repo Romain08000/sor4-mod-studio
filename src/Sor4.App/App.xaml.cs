@@ -29,6 +29,17 @@ public partial class App : Application
         Fit.Register();
     }
 
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        // Lancé par un lien nxm:// : la fenêtre déjà ouverte s'en charge, sinon celle-ci.
+        string? link = e.Args.FirstOrDefault(NexusLinks.IsLink);
+        if (link != null && (NexusLinks.ForwardOtherGame(link) || NexusLinks.SendToRunning(link))) { Shutdown(); return; }
+        var window = new MainWindow { PendingLink = link };
+        MainWindow = window;
+        window.Show();
+    }
+
     private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         Services.Log("Erreur inattendue : " + e.Exception);

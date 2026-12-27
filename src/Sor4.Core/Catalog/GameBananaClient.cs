@@ -181,9 +181,3 @@ public sealed class GameBananaClient
         return s.Trim();
     }
 }
-
-/// <summary>Nexus Mods (sans Premium) : ouverture du site ; téléchargement manuel puis import.</summary>
-public static class NexusMods
-{
-    public const string GameUrl = "https://www.nexusmods.com/streetsofrage4";
-}

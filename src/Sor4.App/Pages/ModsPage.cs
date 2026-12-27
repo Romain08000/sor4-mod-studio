@@ -38,6 +38,7 @@ public sealed class ModsPage : UserControl, IRefreshable, IShotStep
                 Ui.Button("📦 Importer une archive…", async (_, _) => await PickArchiveAsync()),
                 Ui.Button("🌐 Ouvrir Nexus Mods", (_, _) => Open(NexusMods.GameUrl))),
             Ui.Muted("Astuce : vous pouvez aussi glisser-déposer un fichier .zip, .7z ou .rar n'importe où dans la fenêtre."),
+            NexusBox.Build(),
             _library);
         tabs.Items.Add(new TabItem { Header = Header("📚 Ma bibliothèque"), Content = Ui.Scroll(libRoot) });
 
@@ -316,7 +317,7 @@ public sealed class ModsPage : UserControl, IRefreshable, IShotStep
     }
 
     /// <summary>Importe une archive (fichier choisi, glissé-déposé ou téléchargé).</summary>
-    public async Task<ModInfo?> ImportArchiveAsync(string path, GameBananaModDetails? from, GameBananaModSummary? summary = null)
+    public async Task<ModInfo?> ImportArchiveAsync(string path, GameBananaModDetails? from, GameBananaModSummary? summary = null, (NexusLink Link, NexusFile File)? nexus = null)
     {
         var studio = Services.Studio;
         if (studio == null)
@@ -328,7 +329,9 @@ public sealed class ModsPage : UserControl, IRefreshable, IShotStep
         bool ok = await MainWindow.Instance.RunBusy("Installation de " + Path.GetFileName(path) + "…", _ => Task.Run(() =>
         {
             var index = studio.LoadTextureIndex();
-            info = from == null
+            info = nexus is { } nx
+                ? studio.Mods.ImportArchive(path, nx.File.ModName, studio.Game.BuildId, "nexus", nx.Link.ModId.ToString(), nx.Link.PageUrl, nx.File.Author, index)
+                : from == null
                 ? studio.Mods.ImportArchive(path, null, studio.Game.BuildId, Path.GetFileName(path).Contains("nexus", StringComparison.OrdinalIgnoreCase) ? "nexus" : "zip", textureIndex: index)
                 : studio.Mods.ImportArchive(path, from.Name, studio.Game.BuildId, "gamebanana", from.Id.ToString(), from.ProfileUrl, summary?.Submitter, index);
         }), "📦");
@@ -354,6 +357,35 @@ public sealed class ModsPage : UserControl, IRefreshable, IShotStep
                 await ActivateAsync(info);
         }
         return info;
+    }
+
+    /// <summary>Lien « Mod Manager Download » : fiche, accord de l'utilisateur, téléchargement, puis import habituel.</summary>
+    public async Task InstallFromNexusAsync(string text)
+    {
+        if (_tabs != null) _tabs.SelectedIndex = 0;
+        NexusLink link;
+        try { link = NexusLink.Parse(text); }
+        catch (FormatException ex) { MainWindow.ShowWarning(ex.Message); return; }
+        if (Services.Studio == null) { MainWindow.ShowWarning("Choisissez d'abord le dossier du jeu dans l'Accueil, puis cliquez de nouveau sur le lien."); return; }
+        if (AiKeyStore.Nexus is not { Length: > 0 } key)
+        {
+            MainWindow.ShowWarning("Il manque votre clé personnelle Nexus Mods (gratuite).\n\nDans Mods, ouvrez « 🔗 Télécharger directement depuis Nexus Mods », suivez l'étape ①, puis cliquez de nouveau sur le lien.");
+            return;
+        }
+        NexusFile? file = null;
+        if (!await MainWindow.Instance.RunBusy("Lecture de la fiche du mod…", async _ => file = await new NexusMods(Services.Http, key, Services.Version).ResolveAsync(link), "🔗") || file == null) return;
+        if (!ModLibrary.IsSupportedArchive(file.FileName))
+        {
+            MainWindow.ShowWarning($"« {file.FileName} » n'est pas une archive .zip, .7z ou .rar : SOR4 Mod Studio ne sait pas l'installer.");
+            return;
+        }
+        // N'importe quelle page web peut envoyer un lien nxm : rien n'est téléchargé sans accord.
+        string size = file.Size > 0 ? $" ({Ui.Size(file.Size)})" : "";
+        if (!MainWindow.Confirm($"Télécharger « {file.ModName} »" + (file.Author.Length > 0 ? $" de {file.Author}" : "") + $" depuis Nexus Mods ?\n\n{file.FileName}{size}")) return;
+        string dest = Path.Combine(Services.Paths.Downloads, $"nexus_{link.ModId}_{link.FileId}{Path.GetExtension(file.FileName).ToLowerInvariant()}");
+        if (!await MainWindow.Instance.RunBusy($"Téléchargement de {file.FileName}{size}…", p => Services.GameBanana.DownloadAsync(file.DownloadUrl, dest, p), "⬇️")) return;
+        var info = await ImportArchiveAsync(dest, null, nexus: (link, file));
+        try { if (info != null) File.Delete(dest); } catch { /* sans gravité */ }
     }
 
     // ---------- Catalogue ----------

@@ -47,7 +47,37 @@ public partial class MainWindow : Window
             if (ShotDir != null) { await ShotTourAsync(); return; }
             await ReapplyIfOutdatedAsync();
             await CheckForUpdateAsync();
+            _ready = true;
+            _ = NexusLinks.ListenAsync(l => Dispatcher.InvokeAsync(() => OpenLinkAsync(l)));
+            if (PendingLink is { } link) await OpenLinkAsync(link);
         };
+    }
+
+    /// <summary>Lien nxm:// reçu au lancement, traité une fois la fenêtre prête.</summary>
+    public string? PendingLink { get; init; }
+    private bool _ready, _linkBusy;
+
+    private async Task OpenLinkAsync(string link)
+    {
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        if (!_ready || _linkBusy || BusyOverlay.Visibility == Visibility.Visible)
+        {
+            SetStatus("Un travail est en cours : cliquez de nouveau sur le lien Nexus quand il sera fini.");
+            return;
+        }
+        _linkBusy = true;
+        try
+        {
+            Navigate("mods");
+            if (_pages["mods"] is ModsPage mods) await mods.InstallFromNexusAsync(link);
+        }
+        catch (Exception ex)
+        {
+            Services.Log("Lien Nexus : " + ex.Message);
+            ShowWarning("Installation impossible 😕\n\n" + ex.Message);
+        }
+        finally { _linkBusy = false; }
     }
 
     private UpdateInfo? _update;

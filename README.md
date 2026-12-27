@@ -45,6 +45,7 @@
 | ↩️ | **Revenir au jeu d'origine** | En un clic, tout ce que l'appli a changé est remis en place puis vérifié. Les fichiers des autres outils ne sont jamais touchés. |
 | 🍌 | **Catalogue GameBanana** | Parcourez, recherchez et triez les mods (les plus téléchargés, récents ou aimés), avec vignettes. **Téléchargement et installation dans l'appli**, avec barre de progression. |
 | 📦 | **Archives .zip, .7z, .rar** | Import par bouton ou par **glisser-déposer** (pratique pour les mods de Nexus Mods). |
+| 🔗 | **Liens Nexus Mods** | « Mod Manager Download » amène le mod dans la bibliothèque, avec un compte gratuit. |
 | 🧩 | **Bibliothèque de mods** | Activez, désactivez ou désinstallez vos mods. Plusieurs mods qui changent les données du jeu peuvent être combinés : le logiciel réunit leurs changements et signale les désaccords. |
 | 🖼️ | **Mods de textures (PNG)** | Les mods GameBanana faits de dossiers d'images PNG (sprites, portraits, HUD) s'installent : chaque image est associée à sa texture, avec un rapport (reconnues, ambiguës, ignorées) et un choix « Remplace quel personnage ? » si besoin. Le gros fichier `textures` n'est jamais réécrit : ajout à la fin, puis retour exact à l'origine. |
 | 🗡️ | **Armes pour tous** | Roo, Shiva (SOR3) et les autres peuvent ramasser les armes ; Roo peut aussi frapper et les lancer. En option, Dr Zan garde les vraies armes. |
@@ -105,7 +106,6 @@
 
 Voir [PHASES.md](PHASES.md) et le [journal des modifications](CHANGELOG.md). Prochaines étapes :
 - reprise en Survie avec une question dans le jeu (« Reprendre ? ») ;
-- liens `nxm://` de Nexus Mods ;
 - arènes de Survie : importer une arène (carte ou image), comme pour les niveaux, et y placer objets (tonneaux, armes…), décors (boules, rochers…) et événements (volcans, flammes…) ;
 - éditeur de carte (niveaux et arènes) : un onglet dédié pour placer précisément, à la souris, objets, décors et événements sur la carte.
 

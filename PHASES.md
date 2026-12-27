@@ -6,7 +6,7 @@
 | 1 | Lecture/écriture du `bigfile` (décompression, protobuf), sauvegarde et restauration, détection du jeu | ✅ fait (v0.1), à valider sous Windows |
 | 2 | Application `.exe` : accueil, gestion des mods installés, activation/désactivation | ✅ fait (v0.1), à valider sous Windows |
 | 2 bis | Mods de textures en PNG (archives GameBanana) : correspondance image → texture, choix manuel du personnage, installation par ajout en fin de `textures*` et retour exact par troncature | ✅ fait (non publié) : testé sous Linux sur faux jeu et sur les 4 archives réelles ; **à valider sous Windows et en jeu** |
-| 3 | Catalogue GameBanana (API publique) et Nexus Mods | 🟡 partiel : GameBanana complet (recherche, tri, téléchargement et installation dans l'appli). Nexus : ouverture de la page et import d'archive. Reste à faire : liens `nxm://` |
+| 3 | Catalogue GameBanana (API publique) et Nexus Mods | ✅ GameBanana complet (recherche, tri, téléchargement et installation dans l'appli). Nexus : import d'archive et liens « Mod Manager Download » (0.3.8). Pas encore essayé : un vrai téléchargement Nexus, qui demande la clé d'un compte |
 | 4 | Réglages maison : armes ramassables, vie, dégâts, reprise en Survie | ✅ fait (0.1.4) : armes, vie, ennemis (dégâts, vie), nourriture, solidité des armes, profils, reprise en Survie v1 automatique, copies de sauvegarde. **À valider en partie.** Reste : « Reprendre ? » dans le jeu (v2) |
 | 4 bis | Multijoueur local (1 à 4 joueurs) et bots « Rage Bots » | ✅ fait (v0.1) : réglages par personnage, conflits signalés |
 | 5 | Assistant personnage, étape 1 : nouvelle apparence d'une tenue (recoloriage, images retouchées) | ✅ fait (0.1.4), à valider en jeu |

@@ -149,6 +149,12 @@ SOR4ModStudio.sln
 - **Copie gardée** : dossier `fusion/`, clé calculée sur l'origine, les mods, leur ordre et `BigfileMerger.Revision` (à augmenter si le résultat change).
 - La combinaison est préparée avant toute écriture dans le jeu.
 
+## Liens Nexus Mods (0.3.8)
+
+- `Catalog/NexusMods.cs` : `NexusLink.Parse` (liens `nxm://`) et API officielle v1. La clé du lien n'est jamais écrite dans le journal.
+- `NexusLinks.cs` (appli) : association dans `HKCU\Software\Classes\nxm`, seulement à la demande ; la commande précédente est gardée et remise au retrait. Un second lancement envoie le lien à la fenêtre ouverte par un tuyau nommé réservé au même utilisateur.
+- `App.OnStartup` crée la fenêtre (plus de `StartupUri`) pour pouvoir s'arrêter avant de l'afficher.
+
 ## Personnages en plus (0.3.7)
 
 `Characters/NewCharacter.cs` : `NewCharactersTweak` (appliqué en premier) et `NewCharacterBuilder`.

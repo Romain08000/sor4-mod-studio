@@ -24,32 +24,53 @@ public static class AiKeyStore
         public string? Groq { get; set; }
         public string? Gemini { get; set; }
         public string? Cloudflare { get; set; }
+        public string? Nexus { get; set; }
     }
 
     public static AiKeys Load()
     {
+        var d = Read();
+        return new AiKeys(d.OpenAi, d.Anthropic, d.Local, d.Groq, d.Gemini, d.Cloudflare);
+    }
+
+    /// <summary>Clé personnelle Nexus Mods : même fichier chiffré que les clés des IA.</summary>
+    public static string? Nexus => Read().Nexus;
+
+    public static void SaveNexus(string value)
+    {
+        var d = Read();
+        d.Nexus = Pick(value, null);
+        Write(d);
+    }
+
+    private static Data Read()
+    {
         try
         {
-            if (!File.Exists(FilePath)) return new AiKeys(null, null, null);
+            if (!File.Exists(FilePath)) return new Data();
             var plain = ProtectedData.Unprotect(File.ReadAllBytes(FilePath), Entropy, DataProtectionScope.CurrentUser);
-            var d = JsonSerializer.Deserialize<Data>(plain) ?? new Data();
-            return new AiKeys(d.OpenAi, d.Anthropic, d.Local, d.Groq, d.Gemini, d.Cloudflare);
+            return JsonSerializer.Deserialize<Data>(plain) ?? new Data();
         }
         catch (Exception ex) when (ex is CryptographicException or JsonException or IOException)
         {
-            return new AiKeys(null, null, null);
+            return new Data();
         }
     }
 
     /// <summary>Enregistre les clés ; une valeur null garde l'ancienne, une chaîne vide l'efface.</summary>
     public static void Save(string? openAi, string? anthropic, string? local, string? groq = null, string? gemini = null, string? cloudflare = null)
     {
-        var old = Load();
+        var old = Read();
         var d = new Data
         {
             OpenAi = Pick(openAi, old.OpenAi), Anthropic = Pick(anthropic, old.Anthropic), Local = Pick(local, old.Local),
-            Groq = Pick(groq, old.Groq), Gemini = Pick(gemini, old.Gemini), Cloudflare = Pick(cloudflare, old.Cloudflare),
+            Groq = Pick(groq, old.Groq), Gemini = Pick(gemini, old.Gemini), Cloudflare = Pick(cloudflare, old.Cloudflare), Nexus = old.Nexus,
         };
+        Write(d);
+    }
+
+    private static void Write(Data d)
+    {
         var plain = JsonSerializer.SerializeToUtf8Bytes(d);
         var enc = ProtectedData.Protect(plain, Entropy, DataProtectionScope.CurrentUser);
         Array.Clear(plain);
