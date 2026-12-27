@@ -38,10 +38,18 @@ public static class ColorMath
         return FromRgb((byte)(v >> 16), (byte)(v >> 8 & 0xFF), (byte)(v & 0xFF));
     }
 
+    /// <summary>
+    /// Couleur assez claire et vive pour que sa teinte se voie. Partir d'un pantalon presque noir ou d'une chemise blanche
+    /// et ne changer que la teinte donnerait encore du noir ou du blanc : la partie semblerait impossible à recolorer.
+    /// </summary>
+    public static Hsv Vivid(Hsv c) => new(c.H, c.S < 0.35 ? 0.65 : c.S, c.V < 0.45 ? 0.6 : c.V);
+
     private static Hsv Turn(Hsv c, double deg) => c with { H = ((c.H + deg) % 360 + 360) % 360 };
 
     /// <summary>Couleurs assorties à une couleur : analogues, complémentaire, complémentaires divisées, triadiques.</summary>
-    public static IReadOnlyList<(string Group, IReadOnlyList<Hsv> Colors)> Harmonies(Hsv c) => new (string, IReadOnlyList<Hsv>)[]
+    public static IReadOnlyList<(string Group, IReadOnlyList<Hsv> Colors)> Harmonies(Hsv color) => HarmoniesOf(Vivid(color));
+
+    private static IReadOnlyList<(string Group, IReadOnlyList<Hsv> Colors)> HarmoniesOf(Hsv c) => new (string, IReadOnlyList<Hsv>)[]
     {
         ("Analogues", new[] { Turn(c, -30), c, Turn(c, 30) }),
         ("Complémentaire", new[] { c, Turn(c, 180) }),

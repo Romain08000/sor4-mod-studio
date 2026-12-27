@@ -248,12 +248,12 @@ Ouvrez **🎨 Personnages** pour donner une nouvelle apparence à un personnage.
    - **cliquez sur une autre partie** : la précédente est gardée. Les parties modifiées sont listées (couleur d'origine → nouvelle couleur) : un clic sur l'une la reprend, **✖** l'annule ;
    - les **ombres et les reflets sont gardés** : la couleur moyenne de la partie devient la couleur choisie, les zones d'ombre restent plus foncées et les reflets plus clairs, dans les mêmes proportions ;
    - l'**étendue** règle les nuances voisines prises avec la partie (à gauche, seulement ses couleurs exactes ; à droite, plus large si quelques pixels restent d'origine dans d'autres poses) ;
-   - les parties qui ont la même couleur changent ensemble (par exemple deux bandeaux identiques), car le jeu réutilise ses couleurs sur toutes les images du personnage. Les parties noires, grises ou blanches se recolorent aussi ;
+   - les parties qui ont la même couleur changent ensemble (par exemple deux bandeaux identiques), car le jeu réutilise ses couleurs sur toutes les images du personnage. Les parties noires, grises ou blanches se recolorent aussi : un pantalon noir prend vraiment la couleur choisie, avec ses plis (0.3.9) ;
    - vous pouvez aussi partir d'une **pastille** (couleur de la tenue). Cliquez enfin sur **🎨 Créer et installer cette tenue**.
 3. **Ou vos propres images** : **📤 Exporter les images à retoucher** ouvre un dossier de PNG. Retouchez-les en gardant **leur nom et leur taille**, puis **📥 Installer mes images retouchées…**. Si une image ne convient pas, rien n'est installé et l'appli indique laquelle.
 4. Pour retirer la tenue : page **Mods**, désactivez « Tenue perso… ».
 
-Pour les personnages de SOR1, SOR2 et SOR3, les tenues 2 à 4 ne sont qu'une palette de couleurs : l'aperçu part des couleurs d'origine et le résultat en jeu peut différer un peu.
+Pour les personnages de SOR1, SOR2 et SOR3, la plupart des tenues 2 à 4 ne sont qu'une palette de couleurs. L'aperçu montre les vraies couleurs de la tenue et chaque partie se recolore séparément (0.3.9). Deux parties qui partagent une même couleur d'origine peuvent changer ensemble.
 
 ### 10.1 Créer un personnage en plus 🌟 (0.3.7)
 Il s'ajoute à la sélection du personnage, à droite de Shiva. Le personnage dont il part ne change pas.

@@ -155,6 +155,13 @@ SOR4ModStudio.sln
 - `NexusLinks.cs` (appli) : association dans `HKCU\Software\Classes\nxm`, seulement à la demande ; la commande précédente est gardée et remise au retrait. Un second lancement envoie le lien à la fenêtre ouverte par un tuyau nommé réservé au même utilisateur.
 - `App.OnStartup` crée la fenêtre (plus de `StartupUri`) pour pouvoir s'arrêter avant de l'afficher.
 
+## Recoloriage par parties (0.3.9)
+
+- `Characters/CharacterParts.cs` (`PartModel`) attribue chaque pixel à une partie, d'après `parts.json`. Une tenue dessinée autrement a sa propre carte (`HasOwnCard` : Adam SOR1, tenues 2 à 4).
+- **Ombres rétro** : la clé `_ombre` désigne la couleur foncée commune à toutes les pièces d'un dessin SOR2 ou SOR3. `SpreadShade` la donne à la pièce la plus proche.
+- **Vêtements noirs** : `CharacterLook.NeedsShape` les repère ; leur relief est repris du dessin d'origine.
+- **Tenues à palette** : `Characters/CharacterPalette.cs`. Image de 512 × 512, soit 64 carreaux (bleu) de 64 × 64 (rouge en largeur, vert en hauteur). On change les cases des couleurs d'origine de la partie, relevées sur 17 poses au plus.
+
 ## Personnages en plus (0.3.7)
 
 `Characters/NewCharacter.cs` : `NewCharactersTweak` (appliqué en premier) et `NewCharacterBuilder`.

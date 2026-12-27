@@ -131,26 +131,47 @@ public sealed partial class CharactersPage : UserControl, IRefreshable
         if (studio == null || src == null || _index == null) return;
         _parts.Clear(); _current = null;
         SyncNewCharacter();
-        // Tenue « palette » (personnages rétro) : l'aperçu montre le personnage de la tenue d'origine, couleurs approximatives.
+        // Tenue « palette » (personnages rétro) : le jeu repeint les images de la tenue d'origine ; l'aperçu fait pareil.
         var shown = src.IsPalette ? _outfits.FirstOrDefault(o => o.Character == src.Character && o.Variant == 0) ?? src : src;
         string name = CharacterLook.PreviewName(_index, shown.Folder);
-        _preview = await Task.Run(() => CharacterLook.ReadImage(studio.Game.DataDir, name));
+        var loaded = await Task.Run(() => CharacterLook.ReadImage(studio.Game.DataDir, name));
+        if (Source != src) return;                       // une autre tenue a été choisie pendant la lecture
+        _preview = loaded; _palette = null; _basePose = null; _zones = Array.Empty<Zone>(); _owner = null;
         _before!.Source = _preview == null ? null : ToBitmap(_preview);
         var preview = _preview;
         // Raccourcis : carte des parties du personnage (relevée à la main pour chaque personnage du jeu). Autre tenue du
         // même personnage : mêmes dessins, autres couleurs, la carte est transposée depuis la tenue d'origine.
         var model = PartModel.For(shown.Folder);
-        if (model != null && preview != null && shown.Variant > 0 && !shown.IsPalette
+        if (model != null && preview != null && shown.Variant > 0 && !shown.IsPalette && !PartModel.HasOwnCard(shown.Folder)
             && _outfits.FirstOrDefault(o => o.Character == shown.Character && o.Variant == 0) is { } baseOutfit)
         {
             var basePreview = await Task.Run(() => CharacterLook.ReadImage(studio.Game.DataDir, CharacterLook.PreviewName(_index, baseOutfit.Folder)));
             if (basePreview != null) { var m0 = model; model = await Task.Run(() => m0.Derive(basePreview, preview)); }
         }
+        if (model != null && preview != null)
+        {
+            var index = _index; var original = preview; CharacterPalette? palette = null;
+            var (owner, zones) = await Task.Run(() =>
+            {
+                var parts = model.Classify(original);
+                if (src.IsPalette && CharacterLook.ReadImage(studio.Game.DataDir, index.NamesUnder(src.Folder).First()) is { } lut && CharacterPalette.IsPalette(lut))
+                {
+                    var names = index.NamesUnder(shown.Folder).OrderBy(n => n, StringComparer.Ordinal).ToList();
+                    var poses = Enumerable.Range(0, 16).Select(i => names[(int)((long)i * (names.Count - 1) / 15)]).Distinct()
+                        .Select(n => CharacterLook.ReadImage(studio.Game.DataDir, n)).OfType<RgbaImage>().Prepend(original).ToList();
+                    palette = new CharacterPalette(model, lut, poses);
+                    preview = palette.Show(original);
+                }
+                return (parts, CharacterLook.ModelParts(model, preview, parts, palette == null ? null : original));
+            });
+            if (Source != src) return;
+            _owner = owner; _zones = zones; _palette = palette; _preview = preview;
+            if (palette != null) _basePose = original;
+        }
         _model = model;
-        _owner = model == null || preview == null ? null : await Task.Run(() => model.Classify(preview));
-        BuildShortcuts(model == null || preview == null ? Array.Empty<Zone>() : await Task.Run(() => CharacterLook.ModelParts(model, preview)));
+        BuildShortcuts(_zones);
         _chips!.Children.Clear();
-        if (_preview != null)
+        if (_preview != null && _palette == null)        // une palette se recolore par parties, pas par teinte
             foreach (var (hue, _) in CharacterLook.DominantHues(_preview).Take(6))
             {
                 double h = hue;
@@ -173,6 +194,10 @@ public sealed partial class CharactersPage : UserControl, IRefreshable
 
     private PartModel? _model;
     private int[]? _owner;
+    private IReadOnlyList<Zone> _zones = Array.Empty<Zone>();
+    /// <summary>Tenue à palette : sa palette, et la pose d'origine qu'elle repeint.</summary>
+    private CharacterPalette? _palette;
+    private RgbaImage? _basePose;
 
     /// <summary>Raccourcis des parties du personnage (Cheveux, Peau, Jupe, Bottes…), d'après sa carte des parties.</summary>
     private void BuildShortcuts(IReadOnlyList<Zone> zones)
@@ -222,11 +247,13 @@ public sealed partial class CharactersPage : UserControl, IRefreshable
                 ? _owner != null && _owner[i / 4] == p.Zone.Part
                 : _preview.Pixels[i + 3] > 0 && c.V >= 0.06 && CharacterLook.Weight(p.Zone, c.H, c.S, c.V) >= 0.5);
             if (hit != null) { Select(hit); return; }
+            // Partie connue : le clic donne la même chose que son raccourci, même sur un vêtement noir ou blanc.
+            if (_owner != null && _owner[i / 4] >= 0 && _zones.FirstOrDefault(z => z.Rule.Part == _owner[i / 4] && z.Pixels > 0) is { } known) { AddOrSelect(known.Rule); return; }
         }
-        var zone = CharacterLook.ZoneAt(_preview, x, y);
+        var zone = _palette != null ? null : CharacterLook.ZoneAt(_preview, x, y);
         if (zone == null)
         {
-            MainWindow.Instance.SetStatus("Ici, rien à recolorer : fond, contour, noir, blanc ou gris. Cliquez sur une partie colorée.");
+            MainWindow.Instance.SetStatus("Ici, rien à recolorer : fond ou contour. Cliquez sur un vêtement, la peau ou les cheveux.");
             return;
         }
         AddOrSelect(zone.Rule);
@@ -281,10 +308,11 @@ public sealed partial class CharactersPage : UserControl, IRefreshable
         BuildPartsPanel();
         var rules = AllRules();
         _rulesText!.Text = (rules.Count == 0 ? "Aucune couleur changée pour l'instant." : $"{rules.Count} partie(s) recolorée(s).")
-            + (Source?.IsPalette == true ? "  Personnage rétro : l'aperçu part des couleurs d'origine, le résultat en jeu peut différer un peu." : "");
+            + (Source?.IsPalette == true ? "  Personnage rétro : deux parties qui partagent une même couleur d'origine peuvent changer ensemble." : "");
         if (_preview == null) { _before!.Source = _after!.Source = null; return; }
-        _before!.Source = ToBitmap(_current == null ? _preview : CharacterLook.Highlight(_preview, _current.Zone));
-        _after!.Source = ToBitmap(rules.Count == 0 ? _preview : CharacterLook.Recolor(_preview, rules));
+        _before!.Source = ToBitmap(_current == null ? _preview : CharacterLook.Highlight(_preview, _current.Zone, _current.Zone.Model != null ? _owner : null));
+        _after!.Source = ToBitmap(rules.Count == 0 ? _preview
+            : _palette != null && _basePose != null ? CharacterPalette.Apply(_basePose, _palette.Recolor(rules)) : CharacterLook.Recolor(_preview, rules));
     }
 
     private void BuildPartsPanel()
@@ -339,13 +367,14 @@ public sealed partial class CharactersPage : UserControl, IRefreshable
         string dir = WorkDir(src);
         string name = $"Tenue perso – {src.Character}, {OutfitName(dst.Label)}";
         if (!ConfirmReplace(name)) return;
-        string? summary = null;
+        string? summary = null; var palette = _palette;
+        if (src.IsPalette && palette == null) { MainWindow.ShowInfo("La palette de cette tenue n'a pas pu être lue. Choisissez une autre tenue de ce personnage."); return; }
         bool ok = await MainWindow.Instance.RunBusy("Création de la tenue… (les images sont recoloriées une à une)", p => Task.Run(() =>
         {
             string origin = EnsureExport(src, dir, p);
             string colors = Path.Combine(dir, "couleurs");
             if (Directory.Exists(colors)) Directory.Delete(colors, true);
-            CharacterLook.RecolorFolder(origin, colors, rules, p);
+            CharacterLook.RecolorFolder(origin, colors, rules, p, palette == null ? null : _ => palette.Recolor(rules));
             summary = Install(colors, dst, name, p);
         }), "🎨");
         if (ok) Done(summary!);

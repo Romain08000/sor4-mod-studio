@@ -48,6 +48,11 @@ public sealed record RecolorRule(double FromHue, double ToHue, double Tolerance 
     /// seulement pour les palettes de couleurs (personnages rétro), qui n'ont pas de dessin à découper.
     /// </summary>
     public PartModel? Model { get; init; }
+    /// <summary>
+    /// Couleur moyenne de la partie sur la tenue d'origine. Sert aux vêtements noirs d'une autre tenue : le noir n'a plus
+    /// de relief à garder, les ombres sont donc reprises du dessin d'origine.
+    /// </summary>
+    public Hsv? BaseAverage { get; init; }
     public int Part { get; init; } = -1;
 }
 
@@ -162,27 +167,28 @@ public static class CharacterLook
 
     // ---------- Recoloriage ----------
 
-    public static RgbaImage Recolor(RgbaImage image, IReadOnlyList<RecolorRule> rules)
+    /// <param name="parts">Partie de chaque pixel si elle est déjà connue (tenue à palette) ; sinon elle est calculée.</param>
+    /// <param name="shape">La même image aux couleurs d'origine, pour le relief des vêtements noirs (tenue à palette).</param>
+    public static RgbaImage Recolor(RgbaImage image, IReadOnlyList<RecolorRule> rules, int[]? parts = null, RgbaImage? shape = null)
     {
         var src = image.Premultiplied ? TextureCodec.Unpremultiply(image) : image;
         var px = (byte[])src.Pixels.Clone();
-        var owner = PartOwners(src, rules);
+        var owner = parts ?? PartOwners(src, rules);
+        if (shape == null && owner != null && rules.Any(NeedsShape)) shape = rules.First(r => r.Model != null).Model!.ToBaseColors(src);
         for (int i = 0; i < px.Length; i += 4)
         {
             if (px[i + 3] == 0) continue;
             RgbToHsv(px[i], px[i + 1], px[i + 2], out double h, out double s, out double v);
-            if (v < 0.06) continue;                                            // noir et contours gardés
             foreach (var r in rules)
             {
-                double w = owner != null && r.Model != null ? (owner[i / 4] == r.Part ? 1 : 0) : Weight(r, h, s, v);
+                bool named = owner != null && r.Model != null;
+                if (!named && v < 0.06) continue;                                  // noir et contours gardés ; une partie nommée sait déjà où elle s'arrête
+                double w = named ? (owner![i / 4] == r.Part ? 1 : 0) : Weight(r, h, s, v);
                 if (w <= 0) continue;
-                double dh = ((h - r.FromHue) % 360 + 540) % 360 - 180;
-                double nh = (r.ToHue + dh * 0.5 + 360) % 360;                    // garde un peu de la nuance d'origine (ombres plus froides, etc.)
-                double ns, nv;
-                if (r.Grey) { if (r.Average is not { } ga || r.Target is not { } gt) continue; nh = gt.H; ns = gt.S; nv = Tone(v, ga.V, gt.V); }
-                else if (r.Average is { } a && r.Target is { } t) { ns = Tone(s, a.S, t.S); nv = Tone(v, a.V, t.V); }
-                else { ns = Math.Clamp(s * r.Saturation, 0, 1); nv = Math.Clamp(v * r.Brightness, 0, 1); }
-                HsvToRgb(nh, ns, nv, out byte nr, out byte ng, out byte nb);
+                double bv = v;
+                if (named && shape != null) bv = Math.Max(shape.Pixels[i], Math.Max(shape.Pixels[i + 1], shape.Pixels[i + 2])) / 255.0;
+                if (Shift(r, h, s, v, bv) is not { } n) continue;
+                HsvToRgb(n.H, n.S, n.V, out byte nr, out byte ng, out byte nb);
                 if (w >= 1) { px[i] = nr; px[i + 1] = ng; px[i + 2] = nb; }
                 else
                 {   // bord de zone : fondu progressif, pas de liseré
@@ -196,6 +202,27 @@ public static class CharacterLook
         return new RgbaImage(src.Width, src.Height, px, premultiplied: false);
     }
 
+    /// <summary>Partie devenue presque noire dans une autre tenue : son relief n'existe plus que sur le dessin d'origine.</summary>
+    internal static bool NeedsShape(RecolorRule r) => r.Model != null && r.BaseAverage is { } b && r.Average is { } a && a.V < 0.2 && b.V > a.V;
+
+    /// <summary>Nouvelle couleur d'un pixel d'une partie (<paramref name="baseV"/> : sa luminosité sur la tenue d'origine), ou null si rien ne change.</summary>
+    internal static Hsv? Shift(RecolorRule r, double h, double s, double v, double baseV)
+    {
+        if (NeedsShape(r) && r.Target is { } dark) return new Hsv(dark.H, dark.S, Tone(baseV, r.BaseAverage!.Value.V, dark.V));
+        if (r.Grey) return r.Average is { } ga && r.Target is { } gt ? new Hsv(gt.H, gt.S, Tone(v, ga.V, gt.V)) : null;
+        double dh = ((h - r.FromHue) % 360 + 540) % 360 - 180;
+        // Pixel presque noir ou presque gris : sa teinte n'est que du bruit, il prend celle de la couleur choisie.
+        double keep = s < MinColorSaturation || v < 0.06 ? 0 : 0.5;                // garde un peu de la nuance d'origine (ombres plus froides, etc.)
+        double nh = (r.ToHue + Math.Clamp(dh * keep, -25, 25) + 360) % 360;
+        if (r.Average is { } a && r.Target is { } t)
+        {
+            // Partie presque grise malgré quelques ombres colorées (pantalon de Zan) : ses pixels gris prennent aussi la couleur.
+            double grey = Math.Clamp((0.4 - a.S) / 0.2, 0, 1), ns = Tone(s, a.S, t.S);
+            return new Hsv(nh, ns + (Math.Max(ns, t.S) - ns) * grey, Tone(v, a.V, t.V));
+        }
+        return new Hsv(nh, Math.Clamp(s * r.Saturation, 0, 1), Math.Clamp(v * r.Brightness, 0, 1));
+    }
+
     /// <summary>Carte des parties de l'image si une règle porte sur une partie nommée (null pour une palette de couleurs).</summary>
     private static int[]? PartOwners(RgbaImage src, IEnumerable<RecolorRule> rules)
     {
@@ -207,20 +234,22 @@ public static class CharacterLook
     /// Parties nommées d'un personnage sur son aperçu (raccourcis) : nom, pixels, couleur moyenne, et les couleurs
     /// employées (pour les palettes rétro). Les parties absentes de l'aperçu sont gardées avec 0 pixel.
     /// </summary>
-    public static IReadOnlyList<Zone> ModelParts(PartModel model, RgbaImage preview)
+    public static IReadOnlyList<Zone> ModelParts(PartModel model, RgbaImage preview, int[]? parts = null, RgbaImage? shape = null)
     {
         var src = preview.Premultiplied ? TextureCodec.Unpremultiply(preview) : preview;
-        var owner = model.Classify(src); var p = src.Pixels;
+        var owner = parts ?? model.Classify(src); var p = src.Pixels;
+        shape ??= model.ToBaseColors(src);
         var result = new List<Zone>();
         for (int q = 0; q < model.Parts.Count; q++)
         {
             if (model.Parts[q].Key.StartsWith('_')) continue;
-            double ss = 0, sv = 0, sx = 0, sy = 0, n = 0; var bins = new HashSet<int>();
+            double ss = 0, sv = 0, sx = 0, sy = 0, n = 0, bs = 0, bv = 0; var bins = new HashSet<int>();
             for (int k = 0; k < owner.Length; k++)
             {
                 if (owner[k] != q) continue;
                 int i = k * 4; RgbToHsv(p[i], p[i + 1], p[i + 2], out double h, out double s, out double v);
-                if (v < 0.06 || p[i + 3] < 64) continue;
+                if (p[i + 3] < 64) continue;
+                RgbToHsv(shape.Pixels[i], shape.Pixels[i + 1], shape.Pixels[i + 2], out _, out double s0, out double v0); bs += s0; bv += v0;
                 double rad = h * Math.PI / 180; sx += Math.Cos(rad) * s; sy += Math.Sin(rad) * s; ss += s; sv += v; n++;
                 bins.Add(Bin(h, s, v));
             }
@@ -229,6 +258,7 @@ public static class CharacterLook
             var rule = new RecolorRule(avg.H, avg.H)
             {
                 Model = model, Part = q, Grey = grey, Average = avg, Target = avg, Bins = bins, RegionBins = bins,
+                BaseAverage = n == 0 ? null : new Hsv(0, bs / n, bv / n),
                 Name = model.Parts[q].Name,
             };
             result.Add(new Zone(rule, (int)n));
@@ -502,16 +532,16 @@ public static class CharacterLook
     }
 
     /// <summary>Aperçu « zone choisie » : la zone garde ses couleurs, le reste est pâli et grisé.</summary>
-    public static RgbaImage Highlight(RgbaImage image, RecolorRule rule)
+    public static RgbaImage Highlight(RgbaImage image, RecolorRule rule, int[]? parts = null)
     {
         var src = image.Premultiplied ? TextureCodec.Unpremultiply(image) : image;
         var px = (byte[])src.Pixels.Clone();
-        var owner = PartOwners(src, new[] { rule });
+        var owner = parts ?? PartOwners(src, new[] { rule });
         for (int i = 0; i < px.Length; i += 4)
         {
             if (px[i + 3] == 0) continue;
             RgbToHsv(px[i], px[i + 1], px[i + 2], out double h, out double s, out double v);
-            double w = owner != null ? (owner[i / 4] == rule.Part ? 1 : 0) : v < 0.06 ? 0 : Weight(rule, h, s, v);
+            double w = owner != null && rule.Model != null ? (owner[i / 4] == rule.Part ? 1 : 0) : v < 0.06 ? 0 : Weight(rule, h, s, v);
             if (w >= 1) continue;
             byte g = (byte)((px[i] * 3 + px[i + 1] * 6 + px[i + 2]) / 10);
             byte faded = (byte)(g / 2 + 110);
@@ -534,8 +564,9 @@ public static class CharacterLook
     public static RecolorRule WithColor(RecolorRule zone, Hsv chosen) => zone with { ToHue = chosen.H, Target = chosen };
 
     /// <summary>Recolorie tous les PNG d'un dossier (sous-dossiers compris) vers un autre dossier.</summary>
-    public static int RecolorFolder(string srcDir, string destDir, IReadOnlyList<RecolorRule> rules, IProgress<double>? progress = null)
+    public static int RecolorFolder(string srcDir, string destDir, IReadOnlyList<RecolorRule> rules, IProgress<double>? progress = null, Func<RgbaImage, RgbaImage>? paint = null)
     {
+        paint ??= i => Recolor(i, rules);
         var files = Directory.GetFiles(srcDir, "*.png", SearchOption.AllDirectories);
         int done = 0;
         // Les parties nommées découpent chaque image : travail réparti sur les cœurs du processeur.
@@ -543,7 +574,7 @@ public static class CharacterLook
         {
             string dest = Path.Combine(destDir, Path.GetRelativePath(srcDir, f));
             Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-            File.WriteAllBytes(dest, TextureCodec.EncodePng(Recolor(TextureCodec.DecodePng(File.ReadAllBytes(f)), rules)));
+            File.WriteAllBytes(dest, TextureCodec.EncodePng(paint(TextureCodec.DecodePng(File.ReadAllBytes(f)))));
             int n = Interlocked.Increment(ref done); progress?.Report(n / (double)files.Length);
         });
         return done;

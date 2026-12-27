@@ -58,7 +58,7 @@ public sealed partial class CharactersPage
         if (_newFrom == null) return;
         var b = BaseOutfit(Target);
         if (b == null || !_sources.TryGetValue(b.Folder, out var s)) { _newFrom.Text = "Personnage de départ : celui-ci ne peut pas servir de départ."; return; }
-        _newFrom.Text = $"Personnage de départ : {Target!.Label}" + (Target.IsPalette ? " (ses images d'origine seront utilisées)" : "");
+        _newFrom.Text = $"Personnage de départ : {Target!.Label}";
         _newWeapons!.IsChecked = s.Weapons;
         _newHealth!.Value = Math.Clamp(s.Health, NewCharacter.MinHealth, NewCharacter.MaxHealth);
     }
@@ -81,7 +81,10 @@ public sealed partial class CharactersPage
             Id = "p" + Guid.NewGuid().ToString("N")[..10], Name = _newName.Text.Trim(), Source = source.Character, Outfit = outfit.Folder,
             Health = _newHealth!.Value, Damage = _newDamage!.Value / 100, CanPickupWeapons = _newWeapons!.IsChecked == true,
         };
-        var pose = _preview; var index = _index;
+        // Tenue à palette : le nouveau personnage a ses propres images, déjà peintes aux couleurs de cette palette.
+        var lut = _palette?.Recolor(rules);
+        Func<RgbaImage, RgbaImage>? paint = lut == null ? null : i => CharacterPalette.Apply(i, lut);
+        var pose = _basePose ?? _preview; var index = _index;
         var back = _parts.FirstOrDefault(p => ColorMath.ToHex(p.Color) != ColorMath.ToHex(p.Zone.Average ?? p.Color))?.Color;
         int images = 0;
         bool ok = await MainWindow.Instance.RunBusy($"Création de {c.Name}… (ses images sont préparées une à une)", p => Task.Run(() =>
@@ -89,9 +92,9 @@ public sealed partial class CharactersPage
             string dir = studio.CharacterDir(c.Id);
             try
             {
-                images = NewCharacterBuilder.ExportImages(studio.Game.DataDir, NewCharacterBuilder.Textures(studio.LoadBase(), c.Source, c.Outfit), dir, rules, p);
+                images = NewCharacterBuilder.ExportImages(studio.Game.DataDir, NewCharacterBuilder.Textures(studio.LoadBase(), c.Source, c.Outfit), dir, rules, p, paint);
                 pose ??= CharacterLook.ReadImage(studio.Game.DataDir, CharacterLook.PreviewName(index, outfit.Folder)) ?? throw new InvalidDataException("Pose du personnage illisible.");
-                var painted = rules.Count == 0 ? pose : CharacterLook.Recolor(pose, rules);
+                var painted = paint != null ? paint(pose) : rules.Count == 0 ? pose : CharacterLook.Recolor(pose, rules);
                 double hue = back?.H ?? CharacterLook.DominantHues(painted).Select(h => h.Hue).FirstOrDefault(210);
                 NewCharacterBuilder.DrawGui(dir, painted, new Hsv(hue, 0.6, 0.75));
                 studio.AddCharacter(c, old?.Id);

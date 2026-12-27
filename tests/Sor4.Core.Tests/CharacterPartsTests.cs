@@ -11,7 +11,7 @@ public class CharacterPartsTests
     [Fact]
     public void Le_catalogue_couvre_les_22_personnages_et_respecte_leurs_tenues()
     {
-        Assert.Equal(22, PartModel.Catalog.Count);
+        Assert.Equal(22 + 3, PartModel.Catalog.Count);                              // 22 personnages, et 3 tenues d'Adam SOR1 dessinées autrement
         var roo = PartModel.For("animatedsprites/characters/playables/sor3/roo/sprsor3roo")!;
         Assert.DoesNotContain(roo.Parts, p => p.Key == "chaussures");              // Roo est pieds nus
         var blaze = PartModel.For("animatedsprites/characters/playables/sor4/blaze/sprsor4blaze_b")!;

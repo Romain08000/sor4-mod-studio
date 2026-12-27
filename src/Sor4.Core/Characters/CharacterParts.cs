@@ -42,9 +42,12 @@ public sealed class PartModel
     public static PartModel? For(string outfitFolder)
     {
         string leaf = outfitFolder[(outfitFolder.LastIndexOf('/') + 1)..];
-        if (leaf.Length > 2 && leaf[^2] == '_' && leaf[^1] is >= 'a' and <= 'c') leaf = leaf[..^2];
+        if (!HasOwnCard(outfitFolder) && leaf.Length > 2 && leaf[^2] == '_' && leaf[^1] is >= 'a' and <= 'c') leaf = leaf[..^2];
         return Catalog.TryGetValue(leaf, out var m) ? m : null;
     }
+
+    /// <summary>Tenue dessinée autrement que celle d'origine (Adam SOR1, tenues 2 à 4) : elle a sa carte, rien à transposer.</summary>
+    public static bool HasOwnCard(string outfitFolder) => Catalog.ContainsKey(outfitFolder[(outfitFolder.LastIndexOf('/') + 1)..]);
 
     private static Dictionary<string, PartModel> LoadCatalog()
     {
@@ -103,8 +106,10 @@ public sealed class PartModel
     private static int Key(byte r, byte g, byte b) => (r >> 2) << 12 | (g >> 2) << 6 | (b >> 2);
 
     /// <summary>Image d'une autre tenue ramenée aux couleurs de la tenue d'origine (couleur inconnue : la plus proche connue).</summary>
-    private RgbaImage ToBaseColors(RgbaImage src)
+    public RgbaImage ToBaseColors(RgbaImage image)
     {
+        var src = image.Premultiplied ? TextureCodec.Unpremultiply(image) : image;
+        if (_translate == null) return src;
         var px = (byte[])src.Pixels.Clone();
         for (int i = 0; i < px.Length; i += 4)
         {
@@ -326,8 +331,11 @@ public sealed class PartModel
                 }
         }
         foreach (var (c, v) in votes) part[c] = v.MaxBy(x => x.Value).Key;
+        // Dessins rétro : une seule couleur foncée sert d'ombre à toutes les pièces. Chaque ombre suit la pièce la plus
+        // proche, sinon la moitié d'un kimono ou d'un pantalon sombre garderait sa couleur d'origine.
+        if (Parts.Any(q => q.Key == ShadeKey)) SpreadShade(W, H, label, part, owner);
         for (int c = 0; c < part.Length; c++) if (part[c] >= 0 && Parts[part[c]].Key.StartsWith('_')) part[c] = -1;   // couleurs à ignorer (contours, yeux…)
-        for (int k = 0; k < W * H; k++) if (label[k] >= 0) owner[k] = part[label[k]];
+        for (int k = 0; k < W * H; k++) if (owner[k] < 0 && label[k] >= 0) owner[k] = part[label[k]];
         // Pixels de bord semi-transparents : ceux de leur voisin.
         for (int k = 0; k < W * H; k++)
         {
@@ -342,8 +350,35 @@ public sealed class PartModel
         // couvrent chacune au moins 2 % de la silhouette n'est pas le personnage, elle n'est pas découpée.
         var count = new int[Parts.Count]; int opaque = 0;
         for (int k = 0; k < W * H; k++) { if (p[k * 4 + 3] >= 64) opaque++; if (owner[k] >= 0) count[owner[k]]++; }
-        if (count.Count(n => n >= 0.02 * opaque) < 3) Array.Fill(owner, -1);
+        // Dessin rétro recroquevillé (Shiva SOR3) : la ceinture est cachée, la peau et un vêtement suffisent.
+        bool Big(string key) => Parts.Select((q, i) => (q, i)).Any(x => x.q.Key == key && count[x.i] >= 0.08 * opaque);
+        bool curled = Parts.Any(q => q.Key == ShadeKey) && Big("peau") && (Big("haut") || Big("bas"));
+        if (!curled && count.Count(n => n >= 0.02 * opaque) < 3) Array.Fill(owner, -1);
         return owner;
+    }
+
+    /// <summary>Clé des ombres communes à toutes les pièces d'un dessin rétro.</summary>
+    public const string ShadeKey = "_ombre";
+
+    /// <summary>Attribue chaque pixel d'ombre à la pièce la plus proche, en avançant seulement dans l'ombre.</summary>
+    private void SpreadShade(int W, int H, int[] label, int[] part, int[] owner)
+    {
+        bool Shade(int k) => label[k] >= 0 && part[label[k]] >= 0 && Parts[part[label[k]]].Key == ShadeKey;
+        var queue = new Queue<int>();
+        for (int k = 0; k < W * H; k++)
+            if (label[k] >= 0 && part[label[k]] >= 0 && !Parts[part[label[k]]].Key.StartsWith('_')) { owner[k] = part[label[k]]; queue.Enqueue(k); }
+        while (queue.Count > 0)
+        {
+            int k = queue.Dequeue(); int kx = k % W, ky = k / W;
+            for (int d = 0; d < 4; d++)
+            {
+                int nx = kx + (d == 0 ? 1 : d == 1 ? -1 : 0), ny = ky + (d == 2 ? 1 : d == 3 ? -1 : 0);
+                if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+                int m = ny * W + nx;
+                if (owner[m] >= 0 || !Shade(m)) continue;
+                owner[m] = owner[k]; queue.Enqueue(m);
+            }
+        }
     }
 
     /// <summary>

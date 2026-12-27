@@ -296,7 +296,7 @@ public static class NewCharacterBuilder
     public const string PortraitFile = "portrait.png", IconFile = "icone.png", FaceFile = "visage.png", ImagesDir = "images";
 
     /// <summary>Exporte les images du jeu dont le personnage a besoin, recoloriées, dans son dossier.</summary>
-    public static int ExportImages(string dataDir, IReadOnlyCollection<string> textures, string dir, IReadOnlyList<RecolorRule> rules, IProgress<double>? progress = null)
+    public static int ExportImages(string dataDir, IReadOnlyCollection<string> textures, string dir, IReadOnlyList<RecolorRule> rules, IProgress<double>? progress = null, Func<RgbaImage, RgbaImage>? paint = null)
     {
         var wanted = textures.ToDictionary(t => TextureMatcher.Normalize(t, stripExtension: false), t => t, StringComparer.Ordinal);
         var found = new Dictionary<string, (string File, TextureEntry Entry)>(StringComparer.Ordinal);
@@ -318,7 +318,7 @@ public static class NewCharacterBuilder
             var img = TextureCodec.Unpremultiply(TextureCodec.GameTextureToImage(buf));
             string dest = ImageFile(dir, kv.Key);
             Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-            File.WriteAllBytes(dest, TextureCodec.EncodePng(rules.Count == 0 ? img : CharacterLook.Recolor(img, rules)));
+            File.WriteAllBytes(dest, TextureCodec.EncodePng(paint != null ? paint(img) : rules.Count == 0 ? img : CharacterLook.Recolor(img, rules)));
             progress?.Report(Interlocked.Increment(ref done) / (double)found.Count);
         });
         return found.Count;

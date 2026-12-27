@@ -5,6 +5,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.3.9] - 2026-12-27
+
+### Modifié
+- 🎨 **Recoloriage des personnages plus complet** (page Personnages) : les vêtements noirs ou presque noirs, comme les pantalons des tenues sombres, prennent maintenant vraiment la couleur choisie, avec leurs plis.
+- Un clic sur un vêtement noir, gris ou blanc dans l'image « Avant » choisit la bonne partie, comme son raccourci.
+- Depuis une partie noire ou blanche, les couleurs proposées sont assez vives pour se voir.
+
+### Corrigé
+- **Tenues à palette des personnages rétro** (SOR1 à SOR3) : elles se recolorent partie par partie, et l'aperçu montre les vraies couleurs de la tenue.
+- **Personnages de SOR2 et SOR3** : les ombres foncées suivent le vêtement au lieu de garder leur couleur d'origine (Shiva, Zan, Max, Roo, Axel, Blaze, Skate).
+- **Adam SOR1, tenues 2 à 4** : le débardeur ne pouvait pas être recoloré.
+
 ## [0.3.8] - 2026-12-27
 
 ### Ajouté

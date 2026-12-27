@@ -53,7 +53,7 @@ public sealed class ColorPicker : Grid
         _bar.Children.Add(new Border { Width = SquareW, Height = BarH, CornerRadius = new CornerRadius(BarH / 2), Background = rainbow });
         _bar.Children.Add(_barThumb);
         Canvas.SetTop(_barThumb, (BarH - 20) / 2);
-        Hook(_bar, p => SetColor(_color with { H = Math.Clamp(p.X / SquareW, 0, 0.9999) * 360 }, raise: true));
+        Hook(_bar, p => SetColor(ColorMath.Vivid(_color with { H = Math.Clamp(p.X / SquareW, 0, 0.9999) * 360 }), raise: true));
 
         // Code Hex.
         _hex.KeyDown += (_, e) => { if (e.Key == Key.Enter) ApplyHex(); };
