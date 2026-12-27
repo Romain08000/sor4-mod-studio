@@ -207,7 +207,22 @@ public static class MapEffects
     }
 
     /// <summary>Événement qui va avec le lieu, pour une ou deux étapes du niveau.</summary>
-    public static StopEvent SuggestEvent(string scene, Random rnd) => EventFor(scene) is var e && e != StopEvent.None ? e : (StopEvent)rnd.Next(1, 4);
+    public static StopEvent SuggestEvent(string scene, Random rnd) => EventFor(scene) is var e && e != StopEvent.None ? e : RandomEvent(scene, rnd);
+
+    /// <summary>Événement tiré au hasard parmi ceux qui vont avec le lieu (<see cref="EventFits"/>).</summary>
+    public static StopEvent RandomEvent(string scene, Random rnd)
+    {
+        var ok = new[] { StopEvent.Gate, StopEvent.DoorBreak, StopEvent.FlameThrowers }.Where(e => EventFits(scene, e)).ToArray();
+        return ok[rnd.Next(ok.Length)];
+    }
+
+    /// <summary>
+    /// L'événement va-t-il avec le lieu ? La grille est une cellule de prison du jeu, avec son bruit de porte de cellule :
+    /// tirée au hasard dans un chantier ou un entrepôt, elle faisait hors sujet (vu en jeu le 26/12/2026). Elle est donc
+    /// réservée aux prisons, commissariats et cages ; la porte et les lance-flammes vont partout.
+    /// </summary>
+    public static bool EventFits(string? scene, StopEvent e) =>
+        e != StopEvent.Gate || Has(scene ?? "", "prison", "cellule", "cell", "commissariat", "police", "pénitenc*", "cage", "barreaux", "garde à vue", "jail");
 
     /// <summary>Étapes qui reçoivent un événement : une ou deux, jamais la première ni celle de l'adversaire de fin.</summary>
     public static void AssignEvents(NewMapSpec spec, IReadOnlyList<StopEvent> wanted, Random rnd)
@@ -316,6 +331,31 @@ public static class MapEffects
         if (at < 0 || at > parent.Fields.Count) parent.Fields.Add(nf); else parent.Fields.Insert(at, nf);
     }
 
+    /// <summary>Hauteur d'un sprite de pluie du jeu (rain_0000 à 0004 : 208 × 2412 px, ancré en son centre).</summary>
+    public const int RainSpriteHeight = 2412;
+    /// <summary>Écart horizontal entre deux rideaux de pluie : celui du jeu (55 sprites sur environ 6 800 px).</summary>
+    public const int RainStepPx = 125;
+
+    /// <summary>
+    /// Positions (pixels du jeu) des rideaux de pluie sur toute la largeur : un tous les <see cref="RainStepPx"/>, centrés au
+    /// milieu de l'écran pour couvrir du bas du sol jusqu'au-dessus du haut de l'image, avec un léger décalage pseudo-aléatoire
+    /// pour casser la régularité. Les sprites repris du niveau d'origine étaient posés entre 155 et 1 230 px SOUS le bas de la
+    /// carte (la caméra de ce niveau descend) : sur nos cartes, ils n'atteignaient pas le haut de l'écran et laissaient des
+    /// trous entre leurs groupes (vu en jeu le 27/12/2026 : rien dans le tiers haut, ni au milieu).
+    /// </summary>
+    public static List<(long X, long Y)> RainCurtains(double leftUnits, double rightUnits, double bottomUnits, int heightPx)
+    {
+        var list = new List<(long X, long Y)>();
+        long centre = (long)Math.Round(bottomUnits * 100 + heightPx / 2.0);
+        int k = 0;
+        for (long x = (long)(leftUnits * 100) - 200; x < rightUnits * 100 + 200; x += RainStepPx, k++)
+        {
+            uint h = (uint)(k * 2654435761u); h ^= h >> 15;
+            list.Add((x + (long)(h % 41) - 20, centre + (long)((h >> 8) % 161) - 80));
+        }
+        return list;
+    }
+
     private static (double X, double Y, double Z) Float3(ProtoMessage? v) =>
         (v?.Get(1)?.Float ?? 0, v?.Get(2)?.Float ?? 0, v?.Get(3)?.Float ?? 0);
 
@@ -374,18 +414,17 @@ public static class MapEffects
             anims.Add(amb.Anim);
             if (protos[0].Get(11) != null)
             {
-                // Rideau de sprites (pluie) : le motif du jeu, répété sur toute la largeur.
-                var pos = protos.Select(p => Int3(p.GetMessage(11)!.GetMessage(2))).ToList();
-                long minX = pos.Min(p => p.X), maxX = pos.Max(p => p.X), tile = Math.Max(800, maxX - minX + 250);
-                for (long x0 = (long)(left * 100) - 300; x0 < right * 100 + 300; x0 += tile)
-                    for (int i = 0; i < protos.Count; i++)
-                    {
-                        var o = Leaf(protos[i], keepLights: false);
-                        var sp = o.GetMessage(11)!;
-                        Replace(sp, 2, PxVec(x0 + pos[i].X - minX, pos[i].Y, pos[i].Z));
-                        Replace(o, 11, sp);
-                        objects.Add(o);
-                    }
+                // Rideaux de pluie : sprites du jeu à leur hauteur d'écran, sur toute la largeur (voir RainCurtains).
+                var curtains = RainCurtains(left, right, bottom, s.HeightPx);
+                for (int k = 0; k < curtains.Count; k++)
+                {
+                    var o = Leaf(protos[k % protos.Count], keepLights: false);
+                    var sp = o.GetMessage(11)!;
+                    var (_, _, z) = Int3(sp.GetMessage(2));
+                    Replace(sp, 2, PxVec(curtains[k].X, curtains[k].Y, z));
+                    Replace(o, 11, sp);
+                    objects.Add(o);
+                }
             }
             else
             {
@@ -535,6 +574,12 @@ public static class MapEffects
     public static List<int> DoorwaysPx(NewMapSpec s) => s.Stops.Where(st => st.Event == StopEvent.DoorBreak)
         .Select(st => (int)Math.Round((DoorX(NewMapBuilder.StopX(s, st)) - NewMapBuilder.Left) * NewMapBuilder.PxPerUnit)).ToList();
 
+    /// <summary>
+    /// Décalage de la vague d'une étape à grille (en dixièmes de seconde) : les prisonniers sortent d'abord, la grille se
+    /// referme, puis la vague arrive.
+    /// </summary>
+    public const int GateLead = 36;
+
     /// <summary>Nombre d'ennemis de l'étape qui sortent de la grille (la moitié, au moins 1, au plus 4).</summary>
     public static int GateCount(MapStop stop) => stop.Event == StopEvent.Gate ? Math.Clamp(stop.Total / 2, 1, 4) : 0;
 
@@ -559,9 +604,21 @@ public static class MapEffects
                 nodes.Add(Node(t.GateNode, 0, gx, floorHigh - GateBackOffset));
                 for (int i = 0; i < gateEnemies.Count; i++)
                     nodes.Add(PlacedCharacter(t.Prisoner, gateEnemies[i], 0, gx - 1.2 + i * 0.8, back + 0.4));
-                keys.Add((6, Copy(t.Opening)));
-                keys.Add((7, Copy(t.Release)));
-                keys.Add((18, Copy(t.Closing)));
+                // Dès l'arrivée : la grille s'ouvre et libère ses prisonniers avant le reste de la vague (décalée de
+                // GateLead). Avant, l'ouverture (1 s) passait après la première attente « plus que N ennemis » de la vague,
+                // donc seulement une fois le premier groupe battu (vu en jeu : « la grille s'ouvre beaucoup trop tard »).
+                // Rythme du niveau 2-1 : les prisonniers se mettent d'abord en attente (état 1), la grille s'ouvre, ils sont
+                // libérés (état 2) une fois l'ouverture finie, puis elle se referme. Essai en jeu (27/12/2026) : libérés 0,1 s
+                // après l'ordre d'ouverture, sans mise en attente, et enfermés de nouveau 1 s plus tard, ils restaient
+                // derrière les barreaux toute l'étape. L'ouverture attend 1,5 s que la caméra ait amené la cellule
+                // à l'écran (à 0,5 puis 0,8 s, les prisonniers étaient déjà dehors quand elle apparaissait).
+                var prime = Copy(t.Release);
+                var p2 = prime.GetMessage(2)!; var p56 = p2.GetMessage(2)!.GetMessage(56)!;
+                p56.SetVarint(1, 1); var p2b = p2.GetMessage(2)!; Replace(p2b, 56, p56); Replace(p2, 2, p2b); Replace(prime, 2, p2);
+                keys.Add((0, prime));
+                keys.Add((15, Copy(t.Opening)));
+                keys.Add((18, Copy(t.Release)));
+                keys.Add((GateLead - 2, Copy(t.Closing)));
                 break;
             }
             case StopEvent.DoorBreak:

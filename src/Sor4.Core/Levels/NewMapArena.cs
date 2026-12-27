@@ -59,7 +59,7 @@ public static partial class NewMapBuilder
             "cour intérieure d'un temple d'arts martiaux : murs de bois laqué rouge, toits de tuiles, lanternes allumées, cerisier, cloche de bronze ; sol de dalles de pierre claire" },
         "survival_retro_6" => new[] { ArenaScene(biome),
             "toit d'un immeuble la nuit au-dessus d'une ville illuminée : château d'eau, climatiseurs, cheminées, antennes, gratte-ciel éclairés ; sol de toit goudronné avec rebord de briques",
-            "ruelle sombre la nuit : murs de briques couverts de graffitis colorés sans lettres lisibles, poubelles, escaliers de secours, lampadaire, vapeur des bouches d'égout ; sol pavé mouillé" },
+            "ruelle sombre la nuit : murs de briques couverts de graffitis colorés abstraits, poubelles, escaliers de secours, lampadaire, vapeur des bouches d'égout ; sol pavé mouillé" },
         "survival_factory_1" => new[] { ArenaScene(biome),
             "chaîne de montage robotisée de nuit, éclairage sombre et contrasté : bras robotiques, machines massives, tuyaux, caisses empilées, gyrophares orange, écrans et voyants lumineux, néons bleus ; sol de béton peint avec bandes de sécurité jaunes et noires",
             "fonderie : creusets de métal en fusion, cuves rougeoyantes, chaînes et crochets, étincelles, fumée ; sol de plaques d'acier noircies" },

@@ -197,12 +197,12 @@ public static class StoryGenerator
     /// <summary>Décors proposés quand aucune IA ne conçoit l'histoire (dans l'esprit des niveaux du jeu).</summary>
     public static readonly (string Name, string Scene, string Crate)[] Scenes =
     {
-        ("Rue de Wood Oak", "rue sale du centre-ville au crépuscule : boutiques, graffitis sans lettres lisibles, voitures garées", "objects/object_garbage_can"),
-        ("Commissariat", "couloir d'un commissariat délabré : casiers, bureaux, avis de recherche sans texte lisible", "objects/object_big_crate"),
+        ("Rue de Wood Oak", "rue sale du centre-ville au crépuscule : boutiques aux vitrines éclairées, graffitis colorés abstraits, voitures garées", "objects/object_garbage_can"),
+        ("Commissariat", "couloir d'un commissariat délabré : casiers, bureaux, tableaux de liège couverts de photos", "objects/object_big_crate"),
         ("Égouts", "égouts humides éclairés de néons verts : tuyaux, flaques", "objects/object_barrel_blue"),
         ("Marché de nuit", "marché de nuit asiatique éclairé de néons : étals de nourriture, lanternes de papier", "objects/object_vase"),
         ("Docks", "docks du port la nuit : conteneurs, grues, béton mouillé", "objects/object_barrel_explosion"),
-        ("Toits", "toits de la ville au coucher du soleil : châteaux d'eau, antennes, panneaux publicitaires sans texte", "objects/object_garbage_standart"),
+        ("Toits", "toits de la ville au coucher du soleil : châteaux d'eau, antennes, climatiseurs, cheminées", "objects/object_garbage_standart"),
         ("Métro", "station de métro abandonnée : murs carrelés, bancs, rame à quai", "objects/object_garbage_can"),
         ("Club", "piste de danse d'une boîte de nuit : lasers, enceintes, cabine de DJ", "objects/object_big_crate"),
         ("Chantier", "chantier : échafaudages, sacs de ciment, projecteurs", "objects/object_tactical_box"),
@@ -212,30 +212,37 @@ public static class StoryGenerator
         ("Tour Y", "dernier étage luxueux d'un gratte-ciel : baies vitrées sur la ville la nuit", "objects/object_vase"),
     };
 
-    /// <summary>Style commun des images : celui des décors du jeu, avec le sol en bas pour marcher.</summary>
+    /// <summary>
+    /// Cadrage commun : toile de fond vue de face, mur parallèle, sol au tiers bas. Sans nommer le jeu ni parler de « baston » :
+    /// avec ces mots, FLUX écrivait « Streets of Rage » sur les enseignes et ajoutait des combattants (histoire du 26/12/2026).
+    /// </summary>
+    public const string ViewPrompt =
+        "Toile de fond peinte pour un jeu vidéo d'action en 2D à défilement horizontal : vue strictement de face, le mur du fond est plat et parallèle à l'image sur toute la largeur, sans point de fuite, sans couloir ni mur de côté. " +
+        "Le mur porte uniquement les éléments typiques de ce lieu précis, chacun à sa place et à taille réelle, répartis sur toute la largeur. " +
+        "Le tiers bas de l'image est un sol plat et continu où l'on peut marcher, de la même matière d'un bord à l'autre, détaillé (usure, taches, reflets), ses joints parallèles au bas de l'image ; sa limite avec le mur est une ligne horizontale droite. Ce sol va jusqu'au pied du mur : aucune voie ferrée, aucun canal, aucune eau, aucune tranchée entre les deux.";
+
+    /// <summary>Style par défaut des images (remplacé par le style personnalisé s'il y en a un).</summary>
     public const string StylePrompt =
-        "Décor de jeu de baston à défilement horizontal, peint à la main comme les décors de Streets of Rage 4 : contours à l'encre, couleurs riches. " +
-        "Une seule illustration pleine, d'un bord à l'autre de l'image. " +
-        "Vue de face et à plat, comme une toile de fond de théâtre : le mur du fond (façades, vitrines, portes, cloisons, rayonnages) est parallèle à l'image, " +
-        "à la même distance sur toute la largeur, et ferme le décor juste derrière le sol. " +
-        "On se tient au milieu du lieu et l'on regarde droit vers le mur d'en face : seul ce mur est visible, de face, d'un bord à l'autre. " +
-        "Un large sol plat, où l'on peut marcher, occupe tout le tiers bas de l'image ; son bord est une ligne droite horizontale. " +
-        "Ce sol correspond au lieu (bitume, dalles, parquet, carrelage, moquette, métal, planches…) et il est riche en détails, comme dans le jeu : " +
-        "usure, taches, reflets, joints, petits débris ; jamais un aplat uni. " +
-        "Le sol est régulier et continu d'un bord à l'autre de l'image : même matière, même couleur, même motif, même taille de dalles ou de lames et même lumière partout, " +
-        "joints alignés, sans changement de revêtement ni rupture, pour se raccorder sans couture à l'image voisine. " +
-        "Aucun personnage, aucune personne, aucun texte, aucun logo, aucune interface.";
+        "Illustration numérique peinte à la main, couleurs vives et chaudes, éclairage coloré contrasté, ombres douces, contours nets, finition de jeu vidéo commercial.";
+
+    /// <summary>Qualité ajoutée même avec un style personnalisé : jamais l'aspect d'un croquis.</summary>
+    public const string QualityPrompt = "Pas un croquis ni un crayonné, pas de bande dessinée en noir et blanc, pas de couleurs délavées.";
 
     /// <summary>
-    /// Qualité du rendu, ajoutée à chaque demande d'image (même avec un style personnalisé) : un décor fini de jeu commercial,
-    /// jamais l'aspect d'un croquis à main levée.
+    /// Enseignes : FLUX écrit des mots inventés dès qu'on parle d'enseigne ou de panneau, même « sans texte ».
+    /// Demander peu d'enseignes, réduites à des tubes lumineux, a supprimé les lettres sur 8 images d'essai sur 8.
     /// </summary>
-    public const string QualityPrompt =
-        "Rendu fini de peinture numérique professionnelle, comme un décor de jeu vidéo commercial : volumes modelés par des dégradés lisses, " +
-        "couleurs vives et saturées, forts contrastes de lumière dans les couleurs du lieu, ombres franches, matières nettes et détaillées, " +
-        "perspective juste, lignes droites et propres, contours nets et peu nombreux, décor riche et détaillé sur toute la largeur, sans grandes surfaces vides ni couleurs délavées. " +
-        "Pas un croquis, pas un crayonné, pas d'esquisse, pas de hachures, pas de trait à main levée ni de lignes tremblées, pas de dessin d'enfant, pas de gribouillis, " +
-        "pas de bande dessinée en noir et blanc, pas de couleurs ternes ou délavées.";
+    public const string NoLetters = "Peu d'enseignes : de simples tubes lumineux décoratifs, sans lettres ; pas d'affiches.";
+
+    /// <summary>
+    /// Ajouté seulement dans les rues et galeries commerçantes : des stores unis à la place des bandeaux d'enseigne y ont réduit
+    /// les faux mots. Ajouté partout, il transformait une discothèque en rue de bars à devantures (histoire du 26/12/2026).
+    /// </summary>
+    public const string ShopFronts = " Au-dessus des devantures, des stores en toile unis.";
+
+    /// <summary>Lieu bordé de commerces (rue, avenue, galerie ou centre commercial, boutiques, vitrines, marché).</summary>
+    public static bool IsShopStreet(string scene) =>
+        System.Text.RegularExpressions.Regex.IsMatch(scene, @"commerç|commercial|boutique|magasin|vitrine|devanture|marché|échoppe", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     public static double FamilyRank(string path)
     {
@@ -291,7 +298,7 @@ public static class StoryGenerator
         if (!events) return;
         idea.Events.Clear();
         int count = rnd.NextDouble() < 0.35 + 0.4 * progress ? (rnd.NextDouble() < 0.3 * progress ? 2 : 1) : 0;
-        for (int i = 0; i < count; i++) idea.Events.Add(i == 0 ? MapEffects.SuggestEvent(idea.Scene, rnd) : (StopEvent)rnd.Next(1, 4));
+        for (int i = 0; i < count; i++) idea.Events.Add(i == 0 ? MapEffects.SuggestEvent(idea.Scene, rnd) : MapEffects.RandomEvent(idea.Scene, rnd));
     }
 
     /// <summary>Consigne donnée à l'IA de conception : un objet JSON, des familles choisies dans la liste.</summary>
@@ -305,14 +312,14 @@ public static class StoryGenerator
         string prompt =
             $"Crée une histoire de {r.Levels} niveaux, de plus en plus difficiles (difficulté : {new[] { "facile", "normale", "difficile", "mania" }[Math.Clamp(r.Difficulty, 0, 3)]}). " +
             "Pour chaque niveau, donne : \"name\" (court, en français, comme un titre de niveau du jeu), \"scene\" (une phrase en français qui décrit le décor de fond : " +
-            "un lieu urbain comme dans le jeu d'origine, sans personnage), \"families\" (2 ou 3 familles d'ennemis prises UNIQUEMENT dans cette liste, les plus fortes arrivant plus tard : " +
+            "un lieu urbain comme dans le jeu d'origine, ses éléments typiques, sa lumière et la matière du sol ; ne parle ni de personnes, ni d'enseignes, ni de textes, ni d'affiches), \"families\" (2 ou 3 familles d'ennemis prises UNIQUEMENT dans cette liste, les plus fortes arrivant plus tard : " +
             fams + "), \"characters\" (facultatif : quelques personnages précis de ces familles, à leur nom ; le nombre après chaque nom est sa vie dans le jeu, " +
             "garde les plus forts pour les derniers niveaux), \"boss\" (l'adversaire de fin, dont la mort termine le niveau : un boss ou un ennemi coriace, " +
             "du plus facile au plus dur dans cette liste, à choisir de plus en plus dur au fil de l'histoire et jamais deux fois : " + bosses + "), " +
             "\"ambience\" (animation sur toute la carte, qui va avec le lieu : " + string.Join(", ", MapEffects.Ambiences.Select(a => $"\"{a.Key}\"")) + " ou \"aucune\"), " +
             "\"flames\" (flammes posées dans le décor, seulement si le lieu en a vraiment : \"torche\" pour un égout, un temple ou un château, \"bougie\" pour une église ou un manoir, " +
             "\"feu\" pour des braseros en tonneau dans un port, une ruelle ou un chantier, sinon \"aucune\"), " +
-            "\"events\" (0 à 2 événements de combat qui vont avec le lieu, plutôt dans les derniers niveaux : \"grille\" (des ennemis sortent d'une cellule qui s'ouvre), " +
+            "\"events\" (0 à 2 événements de combat qui vont avec le lieu, plutôt dans les derniers niveaux : \"grille\" (des ennemis sortent d'une cellule qui s'ouvre ; seulement dans une prison ou un commissariat), " +
             "\"porte\" (un ennemi défonce une porte), \"lance-flammes\" (deux lance-flammes au bord du combat)). " +
             "Format: {\"title\": \"...\", \"levels\": [{\"name\": \"...\", \"scene\": \"...\", \"families\": [\"galsia\", \"donovan\"], \"characters\": [\"Galsia\"], \"boss\": \"Goro\", " +
             "\"ambience\": \"aucune\", \"flames\": \"feu\", \"events\": [\"porte\"]}]}";
@@ -357,7 +364,7 @@ public static class StoryGenerator
                     if (hasEv)
                         idea.Events = ev.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String)
                             .Select(x => MapEffects.EventNames.FirstOrDefault(n => n.Name == x.GetString()!.Trim().ToLowerInvariant()).Value)
-                            .Where(v => v != StopEvent.None).Take(2).ToList();
+                            .Where(v => v != StopEvent.None && MapEffects.EventFits(idea.Scene, v)).Take(2).ToList();
                     if (!hasAmb || !hasFl || !hasEv)
                         FillEffects(idea, new Random(r.Seed + ideas.Count), r.Levels == 1 ? 0.5 : ideas.Count / (double)(r.Levels - 1), !hasAmb, !hasFl, !hasEv);
                     ideas.Add(idea);
@@ -528,14 +535,50 @@ public static class StoryGenerator
             return LevelWidth(Math.Clamp(new[] { 4, 5, 6 }[Math.Clamp(volume, 0, 2)] + (int)Math.Round(p * 2), NewMapBuilder.MinStops, 8));
         }).ToList();
 
-    /// <summary>Description complète envoyée à l'IA d'images pour une partie de la carte.</summary>
+    /// <summary>
+    /// Retire du lieu ce qui fait écrire FLUX : « enseignes au néon », « panneaux publicitaires », « affiches »… Le lieu vient
+    /// souvent de l'IA de texte ; avec « envahie par les enseignes lumineuses au néon », FLUX a peint une vingtaine d'enseignes
+    /// couvertes de faux mots malgré la consigne « sans lettres » (histoire du 26/12/2026). Les remplace par des tubes lumineux.
+    /// </summary>
+    public static string SceneForImage(string scene)
+    {
+        string s = scene.Trim().TrimEnd('.');
+        foreach (var (pat, by) in SignWords) s = System.Text.RegularExpressions.Regex.Replace(s, pat, by, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return s;
+    }
+
+    static readonly (string Pattern, string By)[] SignWords =
+    {
+        (@"\bd'(?=(enseigne|affiche))", "de "),
+        (@"\b(des |les |de |de grandes |de vieilles )?enseignes?( lumineuses?)?( clignotantes?)?( au néon| de néon| néon)?", "$1tubes lumineux colorés"),
+        (@"\bpanneaux? (publicitaires?|d'affichage|lumineux|indicateurs?)", "tubes lumineux"),
+        (@"\bpanneaux? de signalisation", "plots"),
+        (@"\b(des |les |de )?affiches?( déchirées?| publicitaires?| électorales?)?", "$1traces de peinture"),
+        (@"\bavis de recherche", "photos punaisées"),
+        // « Commerçant », « boutiques », « magasins » appellent des enseignes à lettres : on parle de vitrines.
+        (@"\b(rue|avenue|galerie|allée|place) commerçante\b", "$1 bordée de vitrines éclairées"),
+        (@"\b(des |les |de )?(boutiques|magasins)\b", "$1vitrines"),
+        (@"\bnéons\b", "tubes lumineux"),
+        (@"\bnéon\b", "tube lumineux"),
+        (@"\bécrans? publicitaires?", "écrans éteints"),
+        (@"\bgraffitis?\b(?! abstraits)", "graffitis abstraits"),
+        // Rails ou eau « qui traversent » le lieu : FLUX les peint sur le sol du premier plan, là où l'on se bat.
+        // Rails ou eau : FLUX les peint entre le mur et le sol, à une hauteur différente dans chaque tronçon (marches aux jonctions,
+        // quai de métro du 26/12/2026). On les retire du lieu ; le quai va jusqu'au mur du fond.
+        (@",? ?(et )?(traversée?s?|parcourue?s?|coupée?s?|longée?s?|bordée?s?) par (des|les|un|une|de) (rails|voies( ferrées)?|canal|canaux|rivière|fleuve)( électrifiés| électrifiées)?", ""),
+        (@"\b(au bord|le long) d'un(e)? (fleuve|rivière|canal)( sombre| boueux| noir)?", "près du port"),
+    };
+
+    /// <summary>
+    /// Description complète envoyée à l'IA d'images pour une partie de la carte. Courte (moins de 1 300 caractères) et les
+    /// interdits au début : l'encodeur de texte de FLUX ne lit que le début d'une longue consigne (avec l'ancienne de 2 750
+    /// caractères, « aucun personnage » et « sans lettres », placés à la fin, étaient ignorés).
+    /// </summary>
     public static string ImagePrompt(string scene, int part, int parts, string? style = null) =>
-        // Le lieu d'abord : placé après le style, il était noyé et l'IA peignait toujours la même rue de vitrines.
-        $"Lieu à peindre : {scene}. Tout le décor montre ce lieu et ses détails typiques, alignés le long du mur du fond vu de face. " +
-        "Vue de côté d'un jeu de baston en 2D : un seul mur du fond, plat et parallèle à l'image, sans murs sur les côtés, sans couloir ni point de fuite ; " +
-        "les joints du sol sont horizontaux ou légèrement obliques, jamais en éventail. " +
-        $"{(string.IsNullOrWhiteSpace(style) ? StylePrompt : style.Trim())} {QualityPrompt} " + (parts > 1 ? $"Partie {part + 1} sur {parts} d'un même décor continu, même lumière et mêmes couleurs" +
-                         (part > 0 ? " ; le long du mur, d'autres bâtiments, d'autres portes et d'autres détails que dans la partie précédente, comme quand on avance dans le lieu." : ".") : "");
+        $"Lieu : {SceneForImage(scene)}. Le lieu est désert : aucune personne, aucun personnage, aucun animal. {ViewPrompt} " +
+        $"{(string.IsNullOrWhiteSpace(style) ? StylePrompt : style.Trim())} {QualityPrompt} {NoLetters}{(IsShopStreet(scene) ? ShopFronts : "")}" +
+        (parts > 1 ? $" Partie {part + 1} sur {parts} d'un même décor continu, même lumière et mêmes couleurs" +
+                     (part > 0 ? " ; d'autres portes et d'autres détails que dans la partie précédente." : ".") : "");
 
     /// <summary>
     /// Assemble des images côte à côte en une longue carte (1 400 px de haut), avec un fondu entre deux images,

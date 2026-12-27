@@ -83,7 +83,8 @@ public class MapEffectsTests
         int foot = s.HeightPx - s.FloorTopPx + 40;
         int Lum(RgbaImage im, int px, int py) { int i = (py * im.Width + px) * 4; return im.Pixels[i] + im.Pixels[i + 1] + im.Pixels[i + 2]; }
         Assert.True(Lum(painted, x + 70, foot - 300) < 150);                 // intérieur sombre derrière les barreaux
-        Assert.True(Lum(painted, x + 330, foot - 300) < 150);                // jusqu'au bord droit de la grille
+        Assert.True(Lum(painted, x + 160, foot - 300) < 150);                // jusqu'au bord droit de la grille fermée
+        Assert.True(Lum(painted, x + 300, foot - 300) >= 150);               // au-delà, le mur : pas de vide à droite des barreaux
         Assert.NotEqual(Lum(img, x - 300, foot - 300), Lum(painted, x - 300, foot - 300)); // mur autour
         Assert.Equal(Lum(img, x + 1500, foot - 300), Lum(painted, x + 1500, foot - 300));  // rien ailleurs
     }
@@ -105,7 +106,7 @@ public class MapEffectsTests
             "{\"name\":\"B\",\"scene\":\"les égouts\",\"families\":[\"galsia\"]}]}", r);
         Assert.Null(ideas[0].Ambience);                        // la neige n'existe pas dans le jeu
         Assert.Equal("torche", ideas[0].Lights);
-        Assert.Equal(new[] { StopEvent.Gate, StopEvent.DoorBreak }, ideas[0].Events); // 2 au plus, inconnus ignorés
+        Assert.Equal(new[] { StopEvent.DoorBreak, StopEvent.FlameThrowers }, ideas[0].Events); // 2 au plus, inconnus et grille hors prison ignorés
         Assert.Equal("torche", ideas[1].Lights);               // non précisé par l'IA : choisi d'après le lieu
     }
 
@@ -192,6 +193,11 @@ public class MapEffectsTests
         Assert.Contains(MapEffects.GateHazard, Text(groups[0]));
         Assert.Contains("Opening", Text(groups[0]));
         Assert.Contains("Closing", Text(groups[0]));
+        // La grille s'ouvre et libère ses prisonniers avant la vague (avant : après le premier groupe battu).
+        var tl = groups[0].GetAll(6).Select(f => f.AsMessage()!).First(n => Text(n).Contains("Opening"));
+        string tlText = Text(tl);
+        Assert.True(tlText.IndexOf("Opening") < tlText.IndexOf(Galsia), "l'ouverture doit précéder la première arrivée de la vague");
+        Assert.True(tlText.IndexOf("Closing") < tlText.IndexOf(Galsia), "la grille se referme avant la vague");
         // Deux des quatre ennemis sortent de la grille (personnages placés), deux viennent avec la vague.
         Assert.Equal(2, groups[0].GetAll(6).Select(f => f.AsMessage()!).Count(n => n.GetMessage(4)?.GetMessage(1)?.Get(1)?.String == Galsia));
         Assert.Contains(MapEffects.Door, Text(groups[1]));

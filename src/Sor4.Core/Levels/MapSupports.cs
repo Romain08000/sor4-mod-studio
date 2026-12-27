@@ -29,6 +29,13 @@ public static class MapSupports
         _ => (340, 1400),          // applique au mur du fond, à hauteur de tête
     };
 
+    /// <summary>
+    /// Flammes automatiques permises : pas sur une image peinte par l'IA. Leurs supports (tonneau, applique, chandelier)
+    /// sont dessinés à plat par le logiciel, sans le rendu peint de l'image : en jeu, le tonneau enflammé posé tous les
+    /// quelques mètres au milieu d'une rue faisait hors décor (vu le 26/12/2026). Les flammes posées à la main restent.
+    /// </summary>
+    public static bool AutoAllowed(NewMapSpec s) => s.Source != NewMapSpec.SourceAi;
+
     /// <summary>Flammes à poser : celles placées à la main, plus celles du placement automatique (avec support dessiné).</summary>
     public static List<MapLight> Effective(NewMapSpec s)
     {
@@ -40,7 +47,7 @@ public static class MapSupports
             if (l.Support && l.Kind == "bougie")
                 foreach (int dx in new[] { -34, 34 }) all.Add(new MapLight { Kind = "bougie", XPx = l.XPx + dx, YPx = l.YPx - 22, Auto = true });
         }
-        if (string.IsNullOrEmpty(s.AutoLights) || !MapEffects.LightKinds.Any(k => k.Key == s.AutoLights)) return all;
+        if (!AutoAllowed(s) || string.IsNullOrEmpty(s.AutoLights) || !MapEffects.LightKinds.Any(k => k.Key == s.AutoLights)) return all;
         var (above, step) = Layout(s.AutoLights);
         int margin = 700, usable = s.WidthPx - 2 * margin;
         if (usable < 0) return all;
@@ -191,7 +198,7 @@ public static class MapSupports
     /// <summary>
     /// Cellule pour la grille qui s'ouvre : mur en parpaings, encadrement d'acier, intérieur sombre avec un sol et un néon.
     /// La grille du jeu (526 × 556 px, vue de face) a son point d'ancrage 72 px à gauche de son centre et à son pied
-    /// (pivot du sprite 0,72 ; 2,745 unités, confirmé en jeu sur le chantier, 0.2.2) : elle va de x − 191 à x + 335.
+    /// (pivot du sprite 0,72 ; 2,745 unités, confirmé en jeu sur le chantier, 0.2.2) : le sprite va de x − 191 à x + 335, la grille fermée de x − 191 à x + 172.
     /// </summary>
     private static void Cell(Canvas c, double x, double foot, (double R, double G, double B) scene)
     {
@@ -199,7 +206,10 @@ public static class MapSupports
         static byte Mix(double grey, double sc, double k) => (byte)Math.Clamp(grey * (1 - k) + sc * k, 0, 255);
         var Block = (Mix(70, scene.R * 0.8, 0.45), Mix(74, scene.G * 0.8, 0.45), Mix(84, scene.B * 0.8, 0.45));
         var BlockLight = (Mix(120, scene.R * 1.1, 0.45), Mix(126, scene.G * 1.1, 0.45), Mix(138, scene.B * 1.1, 0.45));
-        double ol = x - 205, or = x + 349, top = foot - 575, sill = foot + 4;
+        // Ouverture à la largeur de la grille FERMÉE (barreaux de x − 191 à x + 172, mesurés en jeu le 26/12/2026) : le sprite
+        // fait 526 px car il comprend la place où la grille coulisse ; une ouverture de 554 px laissait un vide à droite
+        // des barreaux (« mur mal fermé »).
+        double ol = x - 205, or = x + 186, top = foot - 575, sill = foot + 4;
         double wl = ol - 170, wr = or + 170, wt = top - 210;
         c.Shadow(Box(wl + 14, sill - 6, wr - wl, 26, 10), 0.35);
         c.Shape(Box(wl, wt, wr - wl, sill - wt, 4), Block, BlockLight);                   // mur

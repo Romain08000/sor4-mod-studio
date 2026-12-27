@@ -95,7 +95,7 @@ public sealed class ModStudio
     /// À augmenter dès que le résultat d'un même réglage change (ex. 2 = coups d'arme ajoutés à Roo).
     /// Au démarrage, un bigfile écrit par une révision plus ancienne est réécrit automatiquement.
     /// </summary>
-    public const int TweakEngineRevision = 32; // 32 = lance-flammes sans lien vers la buse (ils ne tiraient plus), buses aussi aux étapes des niveaux ; 31 = buses animées du jeu pour les lance-flammes, pas de pièges rétro dans les arènes (0.2.5) ; 30 = pièges du lieu dans les arènes, arène modèle la plus variée (0.2.5) ; 29 = arènes de Survie créées (0.2.4) ; 28 = objets au sol et pièges (0.2.3)
+    public const int TweakEngineRevision = 35; // 35 = grille : mise en attente, ouverture, libération puis fermeture au rythme du niveau 2-1 ; 34 = pluie posée à hauteur d'écran sur toute la largeur (0.3.2) ; 33 = pluie sur toute la hauteur, pas de flammes automatiques sur les images peintes par l'IA, grille ouverte dès l'arrivée et cellule ajustée (0.3.2) ; 32 = lance-flammes sans lien vers la buse (ils ne tiraient plus), buses aussi aux étapes des niveaux ; 31 = buses animées du jeu pour les lance-flammes, pas de pièges rétro dans les arènes (0.2.5) ; 30 = pièges du lieu dans les arènes, arène modèle la plus variée (0.2.5) ; 29 = arènes de Survie créées (0.2.4) ; 28 = objets au sol et pièges (0.2.3)
 
     /// <summary>Le bigfile du jeu a été écrit par une version plus ancienne du moteur de réglages.</summary>
     public bool SettingsOutdated =>
@@ -191,11 +191,15 @@ public sealed class ModStudio
     /// </summary>
     public TweakSettings WithArenas(TweakSettings settings)
     {
-        var ids = settings.Survival?.Arenas;
-        if (ids == null || ids.Count == 0) return settings;
+        var ids = settings.Survival?.Arenas ?? new List<string>();
+        // Les arènes de la Survie précédente restent dans les réglages écrits : on les retire si la nouvelle ne les utilise
+        // plus. Sans cela, revenir à la Survie d'origine échouait quand ces arènes avaient été mises à la corbeille
+        // (« Image de la carte introuvable »), alors que la Survie d'origine n'en a pas besoin.
+        bool stale = settings.Levels.Any(l => l.IsArena && !ids.Contains(l.Id));
         var missing = State.Levels.Where(l => l.IsArena && ids.Contains(l.Id) && settings.Levels.All(x => x.Id != l.Id)).ToList();
-        if (missing.Count == 0) return settings;
+        if (!stale && missing.Count == 0) return settings;
         var s = settings.Clone();
+        s.Levels.RemoveAll(l => l.IsArena && !ids.Contains(l.Id));
         s.Levels.AddRange(missing.Select(l => l.Clone()));
         return s;
     }
@@ -222,10 +226,19 @@ public sealed class ModStudio
         EnsureNotRunning();
         settings = WithArenas(settings);
         // Une carte neuve sans son image ferait planter le jeu au chargement (texture introuvable) : on arrête avant d'écrire.
-        var noImage = settings.Levels.Where(l => l.Map != null && !File.Exists(LevelImagePathIn(l))).Select(l => l.Name).ToList();
+        var noImage = settings.Levels.Where(l => l.Map != null && !File.Exists(LevelImagePathIn(l))).ToList();
         if (noImage.Count > 0)
-            throw new FileNotFoundException("Image de la carte introuvable pour : " + string.Join(", ", noImage) +
-                                            ". Vérifiez le dossier des niveaux (page Niveaux) ; rien n'a été changé dans le jeu.");
+        {
+            var arenas = noImage.Where(l => l.IsArena).Select(l => l.Name).ToList();
+            var others = noImage.Where(l => !l.IsArena).Select(l => l.Name).ToList();
+            string msg = "";
+            if (arenas.Count > 0)
+                msg += $"La survie « {settings.Survival?.Name} » utilise des arènes dont le dossier a disparu (supprimé ou mis à la corbeille) : " +
+                       string.Join(", ", arenas) + ". Retirez-les de cette survie (✏️ Modifier) ou remettez leur dossier dans le dossier des niveaux. ";
+            if (others.Count > 0)
+                msg += "Image de la carte introuvable pour : " + string.Join(", ", others) + ". Vérifiez le dossier des niveaux (page Niveaux). ";
+            throw new FileNotFoundException(msg + "Rien n'a été changé dans le jeu.");
+        }
         Backups.EnsureBackup(Game, BigfileRel);
         string basePath = BaseBigfilePath();
         TweakReport report;

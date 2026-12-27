@@ -3,6 +3,8 @@ using Sor4.Core.Formats;
 using Sor4.Core.Game;
 using Sor4.Core.Mods;
 using Sor4.Core.Tweaks;
+using Sor4.Core.Levels;
+using Sor4.Core.Survival;
 
 namespace Sor4.Core.Tests;
 
@@ -378,5 +380,42 @@ public class ModStudioTests
         studio.RestoreOriginal();
         Assert.Equal(cand.Sha256, FileHash.Sha256File(fake.Bigfile));
         Assert.True(File.Exists(Path.Combine(fake.Root, "data", "bigfile_rep8_18163_backup")));
+    }
+}
+
+public class SurvivalSwitchTests
+{
+    [Fact]
+    public void Back_to_original_survival_drops_arenas_of_the_previous_one()
+    {
+        using var tmp = new TempDir();
+        var fake = new FakeGame(tmp);
+        var studio = new ModStudio(fake.Locate(), new AppPaths(fake.AppRoot), () => false);
+        var a = new CustomLevel { Id = "a1", Name = "Dojo", Map = NewMapBuilder.NewArena("survival_volcano_2") };
+        var b = new CustomLevel { Id = "a2", Name = "Volcan", Map = NewMapBuilder.NewArena("survival_volcano_2") };
+        var story = new CustomLevel { Id = "n1", Name = "Ruelle", Map = new NewMapSpec() };
+        studio.State.Levels.AddRange(new[] { a, b, story });
+        var prev = new TweakSettings { Survival = new CustomSurvival { Name = "Une arène par lieu", Arenas = { "a1", "a2" } } };
+        prev.Levels.AddRange(new[] { a.Clone(), b.Clone(), story.Clone() });
+
+        var back = prev.Clone(); back.Survival = null;
+        var s = studio.WithArenas(back);
+        Assert.Equal(new[] { "n1" }, s.Levels.Select(l => l.Id));    // le niveau d'histoire reste, les arènes partent
+
+        var other = prev.Clone(); other.Survival = new CustomSurvival { Name = "Autre", Arenas = { "a2" } };
+        Assert.Equal(new[] { "a2", "n1" }, studio.WithArenas(other).Levels.Select(l => l.Id).OrderBy(x => x));
+    }
+
+    [Fact]
+    public void Missing_arena_folder_gives_a_clear_message()
+    {
+        using var tmp = new TempDir();
+        var fake = new FakeGame(tmp);
+        var studio = new ModStudio(fake.Locate(), new AppPaths(fake.AppRoot), () => false);
+        var a = new CustomLevel { Id = "a1", Name = "Dojo", Map = NewMapBuilder.NewArena("survival_volcano_2") };
+        studio.State.Levels.Add(a);
+        var s = new TweakSettings { Survival = new CustomSurvival { Name = "Une arène par lieu", Arenas = { "a1" } } };
+        var ex = Assert.Throws<FileNotFoundException>(() => studio.ApplySettings(s));
+        Assert.Contains("corbeille", ex.Message); Assert.Contains("Dojo", ex.Message); Assert.Contains("Modifier", ex.Message);
     }
 }

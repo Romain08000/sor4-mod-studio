@@ -5,6 +5,46 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.3.2] - 2026-12-27
+
+Corrections tirées de l'examen des 12 cartes d'une histoire complète (12 niveaux, volume Long, FLUX.3 en qualité haute, environ 6 h).
+
+### Corrigé
+- 🔤 **Enseignes couvertes de faux mots** (« CER RED CHRSES », « SADISTAS »…) : jusqu'à une vingtaine par carte sur l'avenue commerçante et la ruelle. Deux causes :
+  - la consigne d'image faisait environ 2 750 caractères, et « sans lettres » était à la fin, où le modèle ne la lit plus ;
+  - le lieu écrit par l'IA de texte parlait lui-même d'« enseignes lumineuses au néon ».
+  La consigne est réécrite, courte (environ 1 600 caractères), avec « aucune personne » au début ; les enseignes, affiches et panneaux du lieu sont remplacés par des tubes lumineux avant le dessin, « rue commerçante » et « boutiques » par des vitrines, les devantures des lieux commerçants (et seulement eux) reçoivent des stores en toile unis, et l'IA de texte ne doit plus parler d'enseignes ni d'affiches. Résultat : plus aucun faux mot dans les lieux sans commerces ; dans les rues commerçantes et les galeries marchandes, il en reste quelques-uns, petits, sur environ un tronçon sur trois (contre 12 à 20 par carte avant).
+- 🧍 **Personnages peints dans le décor** (un passant au milieu de la ruelle) : plus aucun sur les nouvelles cartes.
+- 🪜 **Marche de trottoir à chaque jonction** : FLUX ne place pas le bas du mur à la même hauteur d'un tronçon à l'autre (de 1 019 à 1 084 px sur 1 400 dans la ruelle). Le studio repère maintenant la limite mur / sol de chaque tronçon et les aligne avant de les assembler ; le sol continue au même niveau d'un bout à l'autre.
+- 🧱 **Jonctions visibles** : la consigne de raccord demandait un pilier au milieu ; le modèle peignait alors un gros pilier ou un pan de mur nu et flou (2 jonctions sur 6 dans l'avenue). Elle demande maintenant que le décor continue (mêmes étages, fenêtres, devantures, lampes), sans pan de mur nu : sur 3 jonctions d'essai, la façade est prolongée et la coupure ne se voit plus.
+- 🧱 **Jonctions encore visibles** (une colonne plus claire, un changement de teinte, ou un grand pan de mur uni) :
+  - la bande repeinte prend la lumière et le contraste de ses voisins, progressivement de gauche à droite ;
+  - l'esquisse donnée à l'IA prolonge le décor de chaque côté (étagères, carreaux, vitrines) au lieu d'un dégradé, qu'elle transformait en mur uni ;
+  - le fondu de la bande passe de 64 à 112 px ;
+  - le studio mesure si la jonction se voit encore et, si oui, fait un second tirage avec une autre esquisse (l'IA locale rend la même image pour la même esquisse, quelle que soit la graine) et garde le meilleur.
+  Mesure sur un quai de métro en qualité haute : 5 jonctions sur 7 ne se distinguent plus du reste du décor ; 2 restent visibles là où deux tronçons voisins ont un décor très différent (canalisations dorées d'un côté, carrelage blanc de l'autre).
+- 🚇 **Rails et eau entre le mur et le sol** (quai de métro « traversé par des rails », docks « au bord d'un fleuve ») : FLUX les peignait sur le sol où l'on se bat, ou en tranchée à une hauteur différente dans chaque tronçon, d'où de grosses marches aux jonctions. Le lieu est maintenant nettoyé de ces mentions et le sol va jusqu'au pied du mur ; le métro et les docks restent reconnaissables (carrelage, néons, conteneurs, grues).
+- 🚪 **Couloirs en perspective** au milieu d'un tronçon : le tronçon « ouverture vers le fond » est remplacé par un grand élément du lieu posé contre le mur.
+
+- 🛢️ **Tonneau enflammé hors décor** : sur une carte peinte par l'IA, le logiciel n'ajoute plus de flammes automatiques. Leurs supports (tonneau, applique, chandelier), dessinés à plat, juraient avec la peinture. Le choix est grisé et expliqué dans l'éditeur ; les flammes posées à la main restent possibles.
+- 🌧️ **Pluie absente du haut de l'écran et par bandes** : les gouttes reprises du niveau 3 y sont posées sous le bas de la carte, parce que la caméra de ce niveau descend. Sur nos cartes, elles n'atteignaient pas le haut de l'écran et laissaient des trous entre leurs groupes. Les rideaux de pluie du jeu sont maintenant posés à la hauteur de l'écran, tous les 125 px (l'écart du jeu), sur toute la largeur de la carte. Vérifié en jeu : la pluie tombe partout, du haut de l'écran jusqu'au sol.
+- 🧍 **Personnage peint dans le décor** (cartes créées avec la 0.3.1) : la consigne d'image commence maintenant par « le lieu est désert ». Aucune personne n'apparaît sur les 12 cartes de l'histoire d'essai ; les cartes déjà créées gardent le leur tant qu'elles ne sont pas redessinées.
+- 🚪 **Grille qui s'ouvre trop tard, puis prisonniers enfermés** : elle s'ouvrait après la première attente de la vague, c'est-à-dire une fois le premier groupe battu. Ouverte dès l'arrivée, elle libérait ses prisonniers 0,1 s après l'ordre d'ouverture, sans les mettre d'abord en attente comme le niveau 2-1, et se refermait 1 s plus tard : ils restaient derrière les barreaux toute l'étape. Maintenant, au rythme du niveau 2-1 : mise en attente, ouverture 1,5 s après l'arrivée (la cellule est alors à l'écran), libération, fermeture à 3,4 s, puis le reste de la vague. Vérifié en jeu : la cellule apparaît fermée avec ses prisonniers, la grille s'ouvre, ils sortent, elle se referme sur une cellule vide.
+- 🔊 **Grille et bruit de porte de cellule hors sujet** : la grille est la cellule de prison du jeu, avec le bruit de sa porte. Elle pouvait être tirée au hasard dans n'importe quel lieu, par exemple un chantier ou un entrepôt. Les histoires et le tirage automatique ne la proposent plus que dans une prison ou un commissariat (règle aussi donnée à l'IA). Elle reste disponible à la main dans l'éditeur.
+- 🧱 **Cellule mal fermée** : l'ouverture peinte derrière la grille faisait la largeur du sprite, qui inclut la place où la grille coulisse. Il restait donc un vide à droite des barreaux. Elle fait maintenant la largeur de la grille fermée.
+- 🏟️ **Retour à la Survie d'origine impossible** (« Image de la carte introuvable pour : Intérieur d'un dojo japonais… ») quand les arènes de la survie précédente avaient été mises à la corbeille : les arènes que la nouvelle survie n'utilise pas sont maintenant retirées avant l'écriture. Si une survie choisie utilise une arène dont le dossier a disparu, le message le dit et indique quoi faire (✏️ Modifier la survie ou remettre le dossier).
+
+### Changé
+- Le dessin par tronçons est passé du studio au cœur du logiciel (`MapPainter`), pour qu'il soit le même partout et vérifiable par les tests.
+
+### Vérifié
+- En jeu (copie d'essai) : la nouvelle « Ruelle Sombre 2 » jouée par NIVEAUX PERSO ; le décor est net à l'écran, à l'échelle des personnages, et le trottoir est à la hauteur où ils marchent.
+- En jeu (copie d'essai), « Boulevard Éclairé 2 » joué par NIVEAUX PERSO avec la pluie et une grille : pluie sur tout l'écran, grille ouverte à l'écran, prisonniers sortis, cellule bien fermée.
+
+### Limites connues
+- L'IA d'images respecte mal les interdictions : une personne ou quelques faux mots peuvent encore apparaître sur une carte. Il suffit alors de redessiner cette carte seule.
+- Les cartes créées avec une version précédente gardent leurs défauts tant qu'elles ne sont pas redessinées.
+
 ## [0.3.1] - 2026-12-26
 
 ### Ajouté

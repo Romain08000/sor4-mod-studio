@@ -799,6 +799,7 @@ public static partial class NewMapBuilder
             keys.Insert(at + 1, (keys[at].T + 1, Copy(md.BossBar)));
             keys.Insert(at + 2, (keys[at].T + 2, ActivateFn(md, EndTimelineId)));
         }
+        if (stop.Event == StopEvent.Gate && evt.Keys.Count > 0) keys = keys.Select(k => (k.T + MapEffects.GateLead, k.Fn)).ToList();
         keys = keys.Concat(evt.Keys).OrderBy(k => k.T).ToList();
         foreach (var (t, fn) in keys) timeline.Fields.Add(ProtoField.CreateMessage(1, Keyframe(t, fn)));
         timeline.SetVarint(2, (ulong)(keys.Max(k => k.T) + EndSlack));

@@ -70,3 +70,47 @@ public class MapTimeTests
         Assert.Equal(6, widths.Count); Assert.True(widths[^1] > widths[0]);
     }
 }
+
+public class SectionAlignFloorTests
+{
+    static RgbaImage Edge(int w, int h, int y0)
+    {
+        var px = new byte[w * h * 4];
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int i = (y * w + x) * 4; byte v = (byte)(y < y0 ? 200 : 40); px[i] = px[i + 1] = px[i + 2] = v; px[i + 3] = 255; }
+        return new RgbaImage(w, h, px, false);
+    }
+
+    [Fact]
+    public void Floor_edges_are_moved_to_the_median()
+    {
+        var s = new List<RgbaImage> { Edge(200, 880, 600), Edge(200, 880, 620), Edge(200, 880, 640), Edge(200, 880, 200) };
+        var found = SectionMap.AlignFloor(s, 0.7);
+        Assert.InRange(found[0], 598, 602); Assert.InRange(found[2], 638, 642);
+        foreach (var k in new[] { 0, 1, 2 }) Assert.InRange(SectionMap.FloorEdge(s[k], 0.7, 0.12), 617, 623);
+        Assert.Equal(40, s[3].Pixels[(350 * 200) * 4]);   // ligne trouvée hors zone : tronçon laissé tel quel
+    }
+}
+
+public class SceneForImageTests
+{
+    [Theory]
+    [InlineData("Une grande avenue commerçante, envahie par les enseignes lumineuses au néon et les vitrines brisées.", "Une grande avenue bordée de vitrines éclairées, envahie par les tubes lumineux colorés et les vitrines brisées")]
+    [InlineData("Un club aux néons roses, couvert d'affiches déchirées et de graffitis", "Un club aux tubes lumineux roses, couvert de traces de peinture et de graffitis abstraits")]
+    [InlineData("Des toits avec des panneaux publicitaires", "Des toits avec des tubes lumineux")]
+    [InlineData("Un dojo en bois", "Un dojo en bois")]
+    [InlineData("Un quai de station de métro souterrain carrelé de blanc, jonché de journaux et traversé par des rails électrifiés.", "Un quai de station de métro souterrain carrelé de blanc, jonché de journaux")]
+    [InlineData("Des quais de chargement rouillés au bord d'un fleuve sombre, bordés de containers", "Des quais de chargement rouillés près du port, bordés de containers")]
+    public void Sign_words_are_replaced(string scene, string expected) => Assert.Equal(expected, StoryGenerator.SceneForImage(scene));
+}
+
+public class ShopFrontsTests
+{
+    [Fact]
+    public void Awnings_only_for_shop_streets()
+    {
+        Assert.Contains("stores en toile", StoryGenerator.ImagePrompt("Une grande avenue commerçante", 0, 1));
+        Assert.Contains("stores en toile", StoryGenerator.ImagePrompt("Un centre commercial de luxe", 0, 1));
+        Assert.DoesNotContain("stores en toile", StoryGenerator.ImagePrompt("La piste de danse d'une discothèque", 0, 1));
+        Assert.DoesNotContain("stores en toile", StoryGenerator.ImagePrompt("Un laboratoire souterrain", 0, 1));
+    }
+}

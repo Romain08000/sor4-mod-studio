@@ -291,7 +291,10 @@ public sealed partial class LevelsPage
         var drawnDecor = spec.Source == NewMapSpec.SourceImage && spec.Lights.Any(l => !l.Support)
             ? Standard().FirstOrDefault(b => b.Lights.Count > 0 && b.Scene == spec.Prompt) : null;
         if (drawnDecor != null) { auto.IsEnabled = false; auto.SelectedIndex = 0; spec.AutoLights = null; }
+        bool aiImage = !MapSupports.AutoAllowed(spec);
+        if (aiImage) { auto.IsEnabled = false; auto.SelectedIndex = 0; spec.AutoLights = null; }
         card.Children.Add(Ui.Row(new TextBlock { Text = "Automatiques :", VerticalAlignment = VerticalAlignment.Center }, auto));
+        if (aiImage) card.Children.Add(Ui.Muted("🎨 Image peinte par l'IA : pas de flammes automatiques (leurs supports dessinés jureraient avec la peinture). Placez-en à la main si le décor a une torche ou un feu."));
         if (drawnDecor != null) card.Children.Add(Ui.Muted($"🔥 « {drawnDecor.Label} » a déjà ses flammes dessinées : le jeu les allume, pas de flammes automatiques en plus."));
         card.Children.Add(Ui.Row(new TextBlock { Text = "À la main :", VerticalAlignment = VerticalAlignment.Center }, lightKind, drawSupport,
             Ui.Button("🧹 Retirer", (_, _) => { spec.Lights.Clear(); spec.AutoLights = null; auto.SelectedIndex = 0; DrawPreview(); })));
