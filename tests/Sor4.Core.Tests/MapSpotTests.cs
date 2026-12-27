@@ -64,4 +64,33 @@ public class MapSpotTests
         Assert.Equal(0.5, again.Stops[0].CrateSpots![0].X);
         Assert.Null(again.Stops[1].CrateSpots);
     }
+
+    [Fact]
+    public void EvenementDeplaceAvecSonMurPeint()
+    {
+        var s = Spec(); var st = s.Stops[0];
+        double ax = NewMapBuilder.StopX(s, st);
+        st.Event = StopEvent.Gate;
+        Assert.Equal(ax + NewMapBuilder.ArenaWidth / 2, MapEffects.GateX(ax, st), 6);   // place automatique inchangée
+        int before = Assert.Single(MapEffects.GatesPx(s));
+        st.EventSpot = new MapSpot { X = 0.3 };
+        int after = Assert.Single(MapEffects.GatesPx(s));
+        Assert.Equal(NewMapBuilder.ArenaWidth * -0.2 * NewMapBuilder.PxPerUnit, after - before, 0);
+        st.Event = StopEvent.DoorBreak; st.EventSpot = new MapSpot { X = 0 };
+        Assert.Equal(ax + MapEffects.EventMarginLeft, MapEffects.DoorX(ax, st), 6);      // jamais hors de la zone
+        st.Event = StopEvent.FlameThrowers; st.EventSpot = null;
+        double mid = MapEffects.StopFlames(s)[0].Y;
+        st.EventSpot = new MapSpot { Depth = 0.9 };
+        Assert.True(MapEffects.StopFlames(s).All(f => f.Y > mid));
+        Assert.Equal(0.9, s.Clone().Stops[0].EventSpot!.Depth);
+    }
+
+    [Fact]
+    public void AreneUtiliseToutLeSol()
+    {
+        var s = Spec(); s.Stops.RemoveAt(1); s.Arena = "survival_dojo_1"; s.WidthPx = 4000;
+        var w = NewMapBuilder.ArenaWalk(s);
+        var far = MapSpot.FromGame(s, s.Stops[0], 1e6, 0);
+        Assert.Equal(w.X0 + (w.X1 - w.X0) * MapSpot.MaxX, far.ToGame(s, s.Stops[0]).X, 3);
+    }
 }

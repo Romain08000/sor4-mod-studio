@@ -156,7 +156,7 @@ public static class StoryGenerator
         stop.DelaySeconds = stop.Rhythm == SpawnRhythm.Steady ? 2 + rnd.Next(3) : 1 + rnd.Next(q > 0.6 ? 2 : 3);
         stop.Side = q < 0.15 || rnd.Next(4) == 0 ? (rnd.Next(3) == 0 ? SpawnSide.Left : SpawnSide.Right) : SpawnSide.Both;
         stop.Crates = rnd.Next(0, 4) + (q >= 0.9 ? 1 : 0);
-        stop.CrateKind = NewMapBuilder.CrateKinds[rnd.Next(NewMapBuilder.CrateKinds.Length)].Path;
+        stop.CrateKind = NewMapBuilder.CrateKinds[rnd.Next(NewMapBuilder.GenericCrates)].Path;
         var loots = new[] { CrateLoot.Mix, CrateLoot.Mix, CrateLoot.Apple, CrateLoot.Chicken, CrateLoot.Money, CrateLoot.Weapons, CrateLoot.Everything, CrateLoot.Specific };
         stop.Loot = loots[rnd.Next(loots.Length)];
         if (stop.Loot == CrateLoot.Specific) stop.LootItem = NewMapBuilder.LootItems[rnd.Next(NewMapBuilder.LootItems.Length)].Path;
@@ -448,7 +448,7 @@ public static class StoryGenerator
             if (strong.Count == 0) strong.Add(weak[^1]);
             // Variété : chaque étape privilégie les ennemis absents des étapes précédentes (les moins récents d'abord).
             var lastSeen = new Dictionary<string, int>();
-            string crate = Scenes.FirstOrDefault(s => s.Scene == idea.Scene).Crate ?? NewMapBuilder.CrateKinds[rnd.Next(NewMapBuilder.CrateKinds.Length - 1)].Path;
+            string crate = Scenes.FirstOrDefault(s => s.Scene == idea.Scene).Crate ?? NewMapBuilder.CrateKinds[rnd.Next(NewMapBuilder.GenericCrates - 1)].Path;
 
             for (int s = 0; s < stops; s++)
             {
@@ -462,7 +462,7 @@ public static class StoryGenerator
                     GroupSize = Math.Clamp(2 + (int)Math.Round(heat * 4), 2, 6),
                     DelaySeconds = heat > 0.6 ? 1 : 2,
                     Side = q < 0.15 ? SpawnSide.Right : SpawnSide.Both,
-                    CrateKind = rnd.NextDouble() < 0.75 ? crate : NewMapBuilder.CrateKinds[rnd.Next(NewMapBuilder.CrateKinds.Length)].Path,
+                    CrateKind = rnd.NextDouble() < 0.75 ? crate : NewMapBuilder.CrateKinds[rnd.Next(NewMapBuilder.GenericCrates)].Path,
                     Crates = s == stops - 1 ? 2 : 1 + rnd.Next(3),
                     Loot = s == stops - 1 ? CrateLoot.Everything : CrateLoot.Mix,
                 };

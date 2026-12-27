@@ -13,6 +13,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Characters\parts.json" LogicalName="Sor4.Core.Characters.parts.json" />
     <EmbeddedResource Include="Game\menu-patch.json" LogicalName="Sor4.Core.Game.menu-patch.json" />
+    <EmbeddedResource Include="Levels\Decors\*.png" LogicalName="Sor4.Core.Levels.Decors.%(Filename)%(Extension)" />
     <InternalsVisibleTo Include="Sor4.Core.Tests" />
   </ItemGroup>
 

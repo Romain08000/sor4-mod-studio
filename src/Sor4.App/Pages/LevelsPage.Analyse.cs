@@ -25,7 +25,7 @@ public sealed partial class LevelsPage
         private AiClient? _ai;
         public string? AiError { get; private set; }
         public int ByAi, ByName;
-        public DecorAnalyzer() { try { var c = AiKeyStore.Client(); if (c.CanSee) _ai = c; } catch (Exception) { } }
+        public DecorAnalyzer(int maps) { try { var c = AiKeyStore.Client(maps > 1 ? AiJob.Long : AiJob.Short); if (c.CanSee) _ai = c; } catch (Exception) { } }
         public bool UsesAi => _ai != null;
 
         public async Task<MapAnalysis> AnalyzeAsync(RgbaImage img, string file, string scene, int stops)
@@ -54,7 +54,7 @@ public sealed partial class LevelsPage
     private static string AnalyzerIntro(DecorAnalyzer an) => an.UsesAi
         ? "🧠 L'IA de conception regarde chaque image et choisit ce qui va avec le décor."
         : "🏷️ Aucune IA réglée ne regarde les images : l'analyse se fait d'après le nom du lieu (« egouts » ➜ torches, « prison » ➜ grille…). " +
-          "Pour une vraie analyse de l'image : Réglages ➜ Intelligence artificielle (Claude, OpenAI, Gemini ou IA locale qui voit les images).";
+          "Pour une vraie analyse de l'image : Réglages ➜ Intelligence artificielle (Claude, OpenAI, Gemini, Cloudflare ou IA locale qui voit les images).";
 
     /// <summary>Analyse les niveaux cochés et leur ajoute ambiance, flammes et événements si le décor s'y prête.</summary>
     private async Task AnalyzeCheckedAsync()
@@ -63,7 +63,7 @@ public sealed partial class LevelsPage
         if (!MayLeaveEdit()) return;
         var levels = studio.State.Levels.Where(l => _selected.Contains(l.Id) && l.Map != null).ToList();
         if (levels.Count == 0) return;
-        var an = new DecorAnalyzer();
+        var an = new DecorAnalyzer(levels.Count);
         if (!MainWindow.Confirm($"🔍 Analyser {levels.Count} niveau(x) ?\n\n{AnalyzerIntro(an)}\n\nAmbiance, flammes (avec supports dessinés par le logiciel) et événements sont " +
                                 "ajoutés seulement si le décor s'y prête ; ces choix remplacent ceux déjà faits pour ces niveaux. Les ennemis ne changent pas.")) return;
         var lib = studio.LevelLibrary;

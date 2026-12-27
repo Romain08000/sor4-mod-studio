@@ -69,7 +69,6 @@ public class MapEffectsTests
         Assert.True(Lum(painted, x + 40, foot - 300) < 120);                 // ouverture sombre juste derrière la porte
         Assert.NotEqual(Lum(img, x - 150, foot - 300), Lum(painted, x - 150, foot - 300)); // mur autour
         Assert.Equal(Lum(img, x - 1200, foot - 300), Lum(painted, x - 1200, foot - 300));  // rien ailleurs
-        Assert.Same(img, MapSupports.Paint(img, Spec(null, StopEvent.FlameThrowers)));
     }
 
     [Fact]
@@ -138,26 +137,6 @@ public class MapEffectsTests
     }
 
     [SampleFact]
-    public void Level_flame_throwers_have_a_game_nozzle_in_the_decor_inside_the_screen()
-    {
-        var bf = Samples.Vanilla();
-        var s = Spec(null, StopEvent.FlameThrowers, StopEvent.None, StopEvent.FlameThrowers);
-        var flames = MapEffects.StopFlames(s);
-        Assert.Equal(4, flames.Count);
-        var (objects, _) = MapEffects.DecorObjects(bf, s);
-        var bases = objects.Where(o => o.GetMessage(11)?.GetMessage(1)?.Get(1)?.String == NewMapBuilder.FlameThrowerBase).ToList();
-        Assert.Equal(4, bases.Count);
-        Assert.All(bases, b => Assert.Null(b.GetMessage(11)!.Get(20)));
-        foreach (var st in s.Stops.Where(st => st.Event == StopEvent.FlameThrowers))
-        {
-            double ax = NewMapBuilder.StopX(s, st);
-            var xs = bases.Select(b => unchecked((long)b.GetMessage(11)!.GetMessage(2)!.Get(1)!.Varint) / 100.0).Where(x => x > ax - 1 && x < ax + NewMapBuilder.ArenaWidth + 1).ToList();
-            Assert.Equal(2, xs.Count);
-            Assert.All(xs, x => Assert.InRange(x, ax, ax + NewMapBuilder.ArenaWidth));   // buses dans l'écran de l'étape
-        }
-    }
-
-    [SampleFact]
     public void Every_ambience_and_flame_comes_from_the_game_and_is_declared()
     {
         var bf = Samples.Vanilla();
@@ -200,6 +179,21 @@ public class MapEffectsTests
         Assert.True(tlText.IndexOf("Closing") < tlText.IndexOf(Galsia), "la grille se referme avant la vague");
         // Deux des quatre ennemis sortent de la grille (personnages placés), deux viennent avec la vague.
         Assert.Equal(2, groups[0].GetAll(6).Select(f => f.AsMessage()!).Count(n => n.GetMessage(4)?.GetMessage(1)?.Get(1)?.String == Galsia));
+        // Prisonniers : un seul ordre à attendre, pas de réveil par le joueur (distance 0), une seule marche, vers le bas, et tous
+        // dehors avant que la grille ne se referme d'elle-même (2 s après l'ouverture).
+        double gate = groups[0].GetAll(6).Select(f => f.AsMessage()!).First(n => n.GetMessage(16)?.GetMessage(1)?.Get(1)?.String == MapEffects.GateHazard)
+            .GetMessage(2)!.GetMessage(1)!.Get(1)!.Int64 / 65536.0;
+        foreach (var p in groups[0].GetAll(6).Select(f => f.AsMessage()!).Where(n => n.GetMessage(4) is not null))
+        {
+            var acts = p.GetMessage(4)!.GetMessage(7)!.GetMessage(2)!.GetMessage(3)!.GetAll(1).Select(f => f.AsMessage()!).ToList();
+            var wait = Assert.Single(acts, a => a.GetMessage(22) is not null).GetMessage(22)!;
+            Assert.Equal(0L, wait.GetMessage(2)!.Get(1)!.Int64);
+            var walk = Assert.Single(acts, a => a.GetMessage(16) is not null).GetMessage(16)!;
+            Assert.Equal(3L, walk.Get(4)!.Int64);
+            long pause = acts.First(a => a.GetMessage(2) is not null).GetMessage(2)!.Get(1)!.Int64;
+            Assert.InRange(18 + pause + walk.Get(2)!.Int64, 1, 118);
+            Assert.InRange(p.GetMessage(2)!.GetMessage(1)!.Get(1)!.Int64 / 65536.0 - gate, -1.2, 1.2);
+        }
         Assert.Contains(MapEffects.Door, Text(groups[1]));
         Assert.Contains("DoorBreak", Text(groups[1]));
         Assert.Contains(MapEffects.FlameThrower, Text(groups[2]));

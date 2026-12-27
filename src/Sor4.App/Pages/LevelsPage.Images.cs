@@ -110,12 +110,12 @@ public sealed partial class LevelsPage
     private async Task<bool> DrawAiAsync(NewMapSpec spec)
     {
         int width = AiMapWidth(spec);
-        if (await AiStatus.CheckLocalAsync(true, false) is { } problem) { MainWindow.ShowWarning(problem); return false; }
+        if (await AiStatus.CheckLocalAsync(true, false, Sor4.Core.Ai.AiJob.Long) is { } problem) { MainWindow.ShowWarning(problem); return false; }
         RgbaImage? made = null;
         bool done = await MainWindow.Instance.RunBusy("✨ Création de l'image de la carte…", async p => made = await AiMaps.DrawAsync(spec.Prompt!, width, p), "✨");
         if (!done || made == null) return false;
         _pickedImage = made;
-        spec.Source = NewMapSpec.SourceAi; spec.WidthPx = made.Width; spec.HeightPx = made.Height;
+        spec.Source = NewMapSpec.SourceAi; spec.SectionPx = AiMaps.LastSectionPx; spec.WidthPx = made.Width; spec.HeightPx = made.Height;
         spec.FloorBottomPx = 30; spec.FloorTopPx = 420;
         spec.Lights.RemoveAll(l => !l.Support);   // flammes d'un ancien décor : leurs supports n'existent plus
         return true;

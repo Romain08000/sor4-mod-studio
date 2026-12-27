@@ -22,12 +22,16 @@ public sealed class MapPainter(AiClient client, Action<string> busy, Action<stri
     /// </summary>
     public const double HdStrengthOverFlux = 0.6;
 
+    /// <summary>Largeur d'un tronçon dans la dernière carte peinte (pour retrouver ses raccords).</summary>
+    public int SectionPx { get; private set; }
+
     /// <summary>Tronçons, accord des couleurs, raccords, puis qualité haute si <paramref name="high"/>.</summary>
     public async Task<RgbaImage> SectionsAsync(string scene, int target, int wanted, string style, string? title, bool arena, bool high,
         int minW, int maxW, IProgress<double>? progress = null, long? seedIn = null)
     {
         var (w, h) = client.ImageSize;
         int n;
+        SectionPx = SectionMap.SectionWidth(w, h);
         (n, target) = arena ? (1, target) : SectionMap.Plan(target, wanted, w, h, minW, maxW);
         long seed = seedIn ?? Random.Shared.NextInt64(1, 1L << 40);
         var sections = new List<RgbaImage>();
@@ -159,6 +163,61 @@ public sealed class MapPainter(AiClient client, Action<string> busy, Action<stri
         }
         log($"Qualité haute : {done.Count} morceau(x) sur {tiles.Count} repeints à {map.Width} x {map.Height}{(failed > 0 ? $", {failed} gardé(s) tel(s) quel(s)" : "")}.");
         return done.Count == 0 ? map : await Task.Run(() => ImageScale.Blend(map, done));
+    }
+
+    /// <summary>
+    /// Retouche d'une zone d'après une demande écrite. Renvoie une proposition (nouvelle image) : c'est à l'utilisateur de l'accepter.
+    /// </summary>
+    /// <param name="floorTopPx">Haut du sol, en pixels depuis le bas : un raccord repeint le mur, et prolonge le sol sans IA.</param>
+    /// <param name="attempt">0 au premier essai, puis 1, 2… quand l'utilisateur relance.</param>
+    public async Task<RetouchProposal> RetouchAsync(RgbaImage map, PxZone zone, RetouchKind kind, string request, int floorTopPx, int attempt = 0, CancellationToken ct = default)
+    {
+        if (!client.PaintsSections) throw new AiException("La retouche demande une IA d'images qui sait repeindre une zone : l'IA locale ou Cloudflare (Réglages ➜ 🤖 Intelligence artificielle).");
+        if (await client.SeamModelAsync(ct) is { } fix) await client.EnsureLoadedAsync(fix, busy, ct);
+        if (!await client.LoadedCanInpaintAsync(ct)) throw new AiException("Le modèle d'images chargé ne sait pas repeindre une zone, et ni le 9B ni le 4B ne sont sur le PC.");
+        zone = MapRetouch.Clamp(zone, map.Width, map.Height);
+        busy("✨ L'IA repeint la zone… (souvent moins d'une minute)");
+        long seed = Random.Shared.NextInt64(1, 1L << 40);
+        log($"Retouche ({kind}, essai {attempt + 1}) : zone {zone.W} x {zone.H} px en {zone.X}, {zone.Y}.");
+        if (kind == RetouchKind.Seam) return await RetouchSeamAsync(map, zone.X + zone.W / 2, floorTopPx, seed, attempt, ct);
+
+        var win = MapRetouch.Window(zone, map.Width, map.Height, attempt);
+        var (w, h) = MapRetouch.AiSize(win);
+        var (init, mask) = await Task.Run(() =>
+        {
+            var part = MapRetouch.Crop(map, win);
+            return (TextureCodec.EncodePng(ImageScale.Lanczos(MapRetouch.Sketch(part, win, zone, kind), w, h)),
+                    TextureCodec.EncodePng(ImageScale.Lanczos(MapRetouch.Mask(win, zone), w, h)));
+        }, ct);
+        var bytes = await client.DrawFromAsync(MapRetouch.Prompt(kind, request, client.EditsByReference), init, mask, MapRetouch.Strength(kind), seed, ct, w, h);
+        return new(await Task.Run(() => MapRetouch.Apply(map, win, zone, TextureCodec.DecodePng(bytes)), ct), win);
+    }
+
+    /// <summary>
+    /// Raccord refait : l'IA repeint le mur sur la bande habituelle des raccords ; le sol est prolongé depuis ses deux côtés par
+    /// un fondu. Quand l'IA repeignait aussi le sol, elle posait une allée claire en travers des rails (essais du 27/12/2026).
+    /// </summary>
+    async Task<RetouchProposal> RetouchSeamAsync(RgbaImage map, int join, int floorTopPx, long seed, int attempt, CancellationToken ct)
+    {
+        var win = MapRetouch.SeamWindow(join, map.Width, map.Height);
+        int w = Math.Max(256, (int)Math.Round(win.W * MapRetouch.SeamHeight / (double)win.H / 16) * 16), h = MapRetouch.SeamHeight;
+        int center = (int)Math.Round((join - win.X) * w / (double)win.W);
+        int floorY = Math.Clamp((int)Math.Round((map.Height - floorTopPx) * h / (double)map.Height), h / 4, h);
+        int half = MapRetouch.SeamHalves[attempt % MapRetouch.SeamHalves.Length], feather = SectionMap.SeamFeather;
+        var (original, floor, init, mask) = await Task.Run(() =>
+        {
+            var o = ImageScale.Lanczos(MapRetouch.Crop(map, win), w, h);
+            var f = MapRetouch.SeamSketch(o, center, half + feather);
+            return (o, f, TextureCodec.EncodePng(f), TextureCodec.EncodePng(MapRetouch.WallMask(MapRetouch.Mask(new(0, 0, w, h), new(center - half, 0, 2 * half, h)), floorY)));
+        }, ct);
+        var bytes = await client.DrawFromAsync(MapRetouch.SeamPrompt(client.EditsByReference), init, mask, SectionMap.SeamStrength, seed, ct, w, h);
+        return new(await Task.Run(() =>
+        {
+            var p = TextureCodec.DecodePng(bytes);
+            if (p.Width != w || p.Height != h) p = ImageScale.Lanczos(p, w, h);
+            SectionMap.MatchBand(original, p, center);
+            return MapRetouch.ApplySeam(map, win, MapRetouch.WallOver(p, floor, floorY), center, half);
+        }, ct), win);
     }
 
     static RgbaImage Crop(RgbaImage src, int x0, int y0, int size)

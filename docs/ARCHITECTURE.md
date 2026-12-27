@@ -147,7 +147,7 @@ Chaque mod sera converti en **liste de modifications** par rapport au jeu d'orig
 `Levels/MapEffects.cs` ajoute aux cartes neuves des objets **du jeu**, référencés par leur chemin (aucun fichier copié) :
 - **Ambiances** et **flammes** (`NewMapSpec.Ambience`, `NewMapSpec.Lights`) : `FindInDecors` reprend les objets d'un décor du jeu qui utilisent l'animation (sprite animé = champ 11, chemin en 11.12.2.1, position en pixels en 11.2 ; émetteur de particules = champ 16, position en unités flottantes en 16.1, sprite en 16.5.101.1). `BuildDecor` les ajoute comme enfants (champ 5) de l'objet `DCR`, nommés `effet_N`. La pluie (rideau de 55 sprites du niveau 3-1) est répétée sur la largeur ; les émetteurs sont posés à intervalle régulier. Une flamme garde sa lueur (enfant à champ 13) et le défilement du fond (11.3 = 1,1). Le cache des dépendances du décor reçoit l'`AnimatedSpriteData` et sa première image.
 - **Événements d'étape** (`MapStop.Event`) : `LoadTemplates` relit les nœuds de 2-1 (grille `hazard_door_prison`, prisonniers placés id 0, fonctions 58 « Opening »/« Closing », fonction 2 de libération), de 1-1 (Donovan au comportement 18 « DoorBreak », fonction 4 d'activation d'un personnage placé), de 2-2 (`object_door_police_station`) et de l'arène 3 de la Survie (`hazard_flame_thrower`, sans le lien 16.7 vers la buse dessinée). `StopSection` ajoute les nœuds au groupe de l'étape et les images clés à sa vague ; les ennemis de la grille sont retirés de la vague.
-- Grille (0.3.2) : clés de la frise de l'étape, en dixièmes de seconde : 0 mise en attente des prisonniers (copie de la libération avec l'état 56 = 1, comme la clé 0 du niveau 2-1), 15 « Opening », 18 libération (état 2), `GateLead - 2` « Closing » ; la vague est décalée de `GateLead` = 36. Plus tôt, la cellule n'était pas encore à l'écran ; sans mise en attente ni délai, les prisonniers restaient enfermés.
+- Grille (0.3.4) : clés de la frise de l'étape, en dixièmes de seconde : 0 mise en attente des prisonniers, 15 « Opening », puis la libération ; la vague est décalée de `GateLead`. L'animation d'ouverture dure 2 s, puis la grille se referme d'elle-même, même sans ordre. Le prisonnier modèle est celui du 2-1 qui sort tout droit (`LeavesStraight` : une attente, une pause, une marche de sens 3) : les autres marchent de côté ou attendent deux ordres, et restaient enfermés ailleurs que dans leur cellule. Sa distance de réveil par le joueur est mise à 0.
 - Pluie (0.3.2) : `MapEffects.RainCurtains` pose les sprites `rain_000x` (208 x 2 412 px, ancrés au centre) tous les 125 px sur toute la largeur, centrés sur la hauteur de la carte ; les positions du niveau 3 (sous le bas de la carte, caméra qui descend) ne sont plus reprises.
 
 ## Animations choisies automatiquement et supports dessinés (0.1.51)
@@ -234,3 +234,21 @@ Chaque mod sera converti en **liste de modifications** par rapport au jeu d'orig
 - `MapSupports.Effective` renvoie des copies des flammes : l'éditeur lit `NewMapSpec.Lights` pour celles posées à la main.
 - Cloudflare (`AiClient.CloudflareDrawAsync`) : `POST accounts/{id}/ai/run/@cf/black-forest-labs/flux-2-klein-4b` en multipart (`prompt`, `width`, `height`, `seed`, `input_image_0`). Tronçons de 1 920 x 832, ou 1 920 x 1 408 en qualité haute (sans finition par morceaux).
 - Pas de zone masquée chez Cloudflare : le raccord est redessiné d'après une image de référence de 504 px au plus (`SeamEditPrompt`), et le simple fondu est gardé s'il se voit moins (`SeamVisibility`).
+
+## Répartition des demandes d'IA (0.3.4)
+
+- `AiJob` (`Long`, `Short`) et `AiSettings.For(job)` : copie des réglages où Cloudflare remplace `ImageProvider` ou `TextProvider` selon `CloudflareImages` et `CloudflareTexts` (« jamais », « longues », « courtes », « toutes »). Les fournisseurs enregistrés restent l'IA habituelle.
+- Dans le studio, un traitement passe toujours par `AiKeyStore.Client(job)` ; `Client()` ne sert qu'aux essais de connexion et au modèle local. Une arène ou une retouche est courte ; une série d'arènes, une carte de niveau ou une histoire est longue ; l'analyse est courte pour une seule carte.
+- Texte et images à regarder : `accounts/{id}/ai/v1/chat/completions` (compatible OpenAI), modèle `@cf/google/gemma-4-26b-a4b-it`, `max_completion_tokens` fixé, sans `response_format`.
+- `CloudflareBox` : encadré commun aux Réglages et à la Configuration initiale. `Upgrade` reprend le choix de la 0.3.3.
+
+## Retouche de l'image (0.3.4)
+
+- `Story/MapRetouch.cs` (cœur) : type de demande (`Guess`), numéro de raccord, zone, fenêtre, esquisse, masque, recollage. `MapPainter.RetouchAsync` renvoie une `RetouchProposal` sans toucher à la carte ; `Pages/VisualLevelEditor.Retouche.cs` demande l'accord, puis applique.
+- Effacer : le défaut n'est jamais nommé dans la demande à l'IA, et la zone est d'abord remplie avec le décor voisin. FLUX dessine ce qu'on cite et recopie ce qu'il voit.
+- Ajouter ou changer : ni le lieu ni la phrase de style ne sont envoyés, car ils ajoutaient des halos et une lueur orange.
+- Raccord : `SeamSketch` prolonge chaque côté en miroir, associe les lignes horizontales des deux côtés (`MatchRows`) et les fait glisser de l'une à l'autre, puis coupe là où l'écart est le plus faible. L'IA ne repeint que le mur ; le sol est gardé tel quel.
+- Relancer : l'IA locale rend la même image pour la même esquisse, donc la fenêtre ou la largeur de bande change à chaque essai.
+- `NewMapSpec.SectionPx` garde la largeur des tronçons pour retrouver les raccords (0 = carte d'avant la 0.3.4, -1 = inconnue).
+- 0.3.4 : `MapPlaces` relie un lieu (`NewMapSpec.Place`, sinon mots de la description) à ses dessins embarqués (`Levels/Decors/*.png`) et à ses `DestroyableObjectData`. `MapSupports.Paint` peint les lance-flammes dans la carte : bouche (`Mouths`) à `JetAbove` = 52 px au-dessus du point du danger ; la buse du jeu n'est plus posée. `CrateFor` choisit l'objet, sauf `MapStop.CrateChosen`. `TweakEngineRevision` 37.
+- Mode capture : dessin forcé sans écran (`App.DrawWithoutDisplay`), sinon les images sont vides quand la session Windows est en arrière-plan.

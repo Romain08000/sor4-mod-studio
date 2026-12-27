@@ -130,7 +130,8 @@ public sealed class StoriesPage : UserControl, IRefreshable
     /// <summary>« Générer automatiquement une nouvelle histoire » : des cartes neuves, de zéro, en crescendo.</summary>
     private UIElement GeneratorCard(Sor4.Core.ModStudio studio)
     {
-        var client = AiKeyStore.Client();
+        var client = AiKeyStore.Client(AiJob.Long);   // une histoire est une demande longue
+        var used = studio.State.Ai.For(AiJob.Long);
         var name = new TextBox { Text = NewName("Histoire auto"), Width = 300, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 6) };
         AutomationProperties.SetName(name, "Nom de l'histoire générée");
         var countLabel = Ui.Text("", 14, FontWeights.Bold, Ui.Res("Violet"));
@@ -171,16 +172,16 @@ public sealed class StoriesPage : UserControl, IRefreshable
             if (useDraw.IsEnabled) useDraw.IsChecked = w.UseAiImages;
         }
         // Case grisée : dire pourquoi, et comment l'activer (au survol et en clair sous la case).
-        string WhyNot(bool images) => (images ? studio.State.Ai.ImageProvider : studio.State.Ai.TextProvider) switch
+        string WhyNot(bool images) => (images ? used.ImageProvider : used.TextProvider) switch
         {
             AiSettings.OpenAi => "il manque la clé OpenAI (Réglages ➜ 🤖 Intelligence artificielle).",
-            AiSettings.Cloudflare when images => "il manque l'identifiant du compte ou le jeton Cloudflare, gratuits (Réglages ➜ 🤖 Intelligence artificielle).",
+            AiSettings.Cloudflare => "il manque l'identifiant du compte ou le jeton Cloudflare, gratuits (Réglages ➜ 🤖 Intelligence artificielle).",
             AiSettings.Anthropic => "il manque la clé Anthropic (Réglages ➜ 🤖 Intelligence artificielle).",
             AiSettings.Gemini => "il manque la clé Gemini, gratuite (Réglages ➜ 🤖 Intelligence artificielle).",
             AiSettings.Groq => "il manque la clé Groq, gratuite (Réglages ➜ 🤖 Intelligence artificielle).",
             AiSettings.Local => "l'adresse de l'IA locale est vide (Réglages ➜ 🤖 Intelligence artificielle).",
             _ => images ? "choisissez une IA dans Réglages ➜ 🤖 ➜ « Qui crée l'image des cartes ? »."
-                        : "choisissez une IA dans Réglages ➜ 🤖 ➜ « Qui imagine les niveaux ? » (Gemini ou Groq gratuits, Claude, OpenAI ou votre IA locale).",
+                        : "choisissez une IA dans Réglages ➜ 🤖 ➜ « Qui imagine les niveaux ? » (Gemini, Groq ou Cloudflare gratuits, Claude, OpenAI ou votre IA locale).",
         };
         UIElement WithHint(CheckBox box, bool images)
         {
@@ -193,7 +194,7 @@ public sealed class StoriesPage : UserControl, IRefreshable
         StoryRequest CurrentRequest() => new() { Name = name.Text.Trim(), Levels = (int)count.Value, Difficulty = diff.SelectedIndex, Volume = vol.SelectedIndex, Retro = retro.IsChecked == true };
         var ai = studio.State.Ai;
         var storyPrompt = PromptEditor.Build("Demande envoyée à l'IA qui imagine les niveaux",
-            "C'est le texte envoyé à l'IA de conception (Gemini, Groq, Claude, OpenAI ou locale). Gardez la fin « Format: {…} » telle quelle : le logiciel en a besoin pour lire la réponse. " +
+            "C'est le texte envoyé à l'IA de conception (Gemini, Groq, Cloudflare, Claude, OpenAI ou locale). Gardez la fin « Format: {…} » telle quelle : le logiciel en a besoin pour lire la réponse. " +
             "Les familles d'ennemis et les boss restent vérifiés contre les listes du jeu.",
             () => StoryGenerator.DesignPrompt(CurrentRequest()).Prompt, () => ai.CustomStoryPrompt, v => { ai.CustomStoryPrompt = v; studio.SaveState(); });
         var imageStyle = PromptEditor.Build("Style demandé à l'IA des images",
@@ -212,11 +213,11 @@ public sealed class StoriesPage : UserControl, IRefreshable
             if (studio.State.Stories.Any(s => s.Name == n)) { MainWindow.ShowWarning($"Une histoire s'appelle déjà « {n} »."); return; }
             var req = new StoryRequest { Name = n, Levels = (int)count.Value, Difficulty = diff.SelectedIndex, Volume = vol.SelectedIndex, Retro = retro.IsChecked == true };
             bool design = useDesign.IsChecked == true, draw = useDraw.IsChecked == true, reusing = reuse.IsChecked == true;
-            if (await AiStatus.CheckLocalAsync(draw, design) is { } problem) { MainWindow.ShowWarning(problem); return; }
-            var chosenModel = studio.State.Ai.ImageProvider == AiSettings.Local ? Sor4.Core.Ai.ImageModelPreset.Find(studio.State.Ai.LocalImageModel) : null;
+            if (await AiStatus.CheckLocalAsync(draw, design, AiJob.Long) is { } problem) { MainWindow.ShowWarning(problem); return; }
+            var chosenModel = used.ImageProvider == AiSettings.Local ? Sor4.Core.Ai.ImageModelPreset.Find(studio.State.Ai.LocalImageModel) : null;
             double total = chosenModel == null ? 0 : StoryGenerator.StoryWidths(req.Levels, req.Volume)
                 .Sum(w => Sor4.Core.Ai.MapTime.Seconds(chosenModel, w, false, studio.State.Ai.HdFinish == AiSettings.HdAll, studio.State.Ai.ImagesPerMap) ?? 0);
-            double neurons = studio.State.Ai.ImageProvider == AiSettings.Cloudflare
+            double neurons = used.ImageProvider == AiSettings.Cloudflare
                 ? StoryGenerator.StoryWidths(req.Levels, req.Volume).Sum(w => Sor4.Core.Ai.AiClient.CloudflareMapNeurons(w, studio.State.Ai.HdFinish == AiSettings.HdAll, studio.State.Ai.ImagesPerMap)) : 0;
             if (draw && neurons > 0 && !MainWindow.Confirm($"Cloudflare va peindre {req.Levels} cartes : environ {neurons:N0} neurones, pour {Sor4.Core.Ai.AiClient.CloudflareFreeNeurons:N0} gratuits par jour" +
                     (neurons > Sor4.Core.Ai.AiClient.CloudflareFreeNeurons ? ". C'est plus que la part d'une journée : quand elle est épuisée, la création de l'histoire s'arrête. Choisissez moins de niveaux, ou créez l'histoire sans images d'IA puis redessinez ses cartes une par une (page Niveaux) sur plusieurs jours." : ".") +
@@ -258,7 +259,7 @@ public sealed class StoriesPage : UserControl, IRefreshable
                     else if (draw && !string.IsNullOrWhiteSpace(spec.Prompt))
                     {
                         img = await AiMaps.DrawAsync(spec.Prompt!, spec.WidthPx, null, $"carte {i + 1}/{made.Count}");
-                        spec.Source = NewMapSpec.SourceAi; spec.WidthPx = img.Width; spec.HeightPx = img.Height;
+                        spec.Source = NewMapSpec.SourceAi; spec.SectionPx = AiMaps.LastSectionPx; spec.WidthPx = img.Width; spec.HeightPx = img.Height;
                     }
                     else img = await Task.Run(() => MapImage.Generate(spec.WidthPx, spec.HeightPx, spec.FloorBottomPx, spec.FloorTopPx, seed: spec.Seed));
                     // Rangée tout de suite : 12 cartes de 21 000 pixels gardées en mémoire dépasseraient 1 Go.
@@ -277,11 +278,11 @@ public sealed class StoriesPage : UserControl, IRefreshable
         AutomationProperties.SetName(go, "Générer l'histoire");
         string aiState = (client.CanDesign, client.CanDraw) switch
         {
-            (false, false) => "🤖 Aucune IA réglée : le logiciel crée tout seul (décors dessinés). Pour des décors créés par IA : Réglages ➜ 🤖 Intelligence artificielle.",
-            _ => "🤖 IA prête : " + string.Join(" et ", new[] { client.CanDesign ? "conception des niveaux" : null, client.CanDraw ? "images des cartes" : null }.OfType<string>()) + ".",
+            (false, false) => "🤖 Aucune IA prête : le logiciel crée tout seul (décors dessinés). Pour des décors créés par IA : Réglages ➜ 🤖 Intelligence artificielle.",
+            _ => "🤖 IA prête : " + string.Join(" et ", new[] { client.CanDesign ? $"conception des niveaux ({AiStatus.Name(used.TextProvider, false)})" : null, client.CanDraw ? $"images des cartes ({AiStatus.Name(used.ImageProvider, true)})" : null }.OfType<string>()) + ".",
         };
         var aiLine = Ui.Muted(aiState);
-        var st = studio.State.Ai;
+        var st = used;
         if ((st.ImageProvider == AiSettings.Local || st.TextProvider == AiSettings.Local) && st.LocalUrl.Length > 0)
             _ = Task.Run(async () =>
             {

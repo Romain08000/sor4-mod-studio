@@ -45,7 +45,8 @@ Page **🚀 Configuration initiale** : les réglages à faire une seule fois, da
    5. **✅ Utiliser l'IA locale pour les images**.
 
    **⭐ Modèles conseillés** : images, FLUX.2 klein 4B Q4_K_M ; texte, Groq ou Gemini (meilleurs et plus rapides qu'un modèle local). Si vous tenez au local, un petit modèle de 4 milliards de paramètres en Q4 (environ 3 Go) tient à côté de FLUX.
-5. **📁 Dossier des niveaux** : où sont rangés vos niveaux (📂 Ouvrir, ou 🎛️ Changer dans Réglages).
+5. **🆓 Cloudflare** (facultatif, gratuit, images et textes) : utile sans carte graphique, ou pour soulager votre PC. Collez l'identifiant du compte et le jeton, puis choisissez les demandes à lui confier (détails au chapitre 14.9).
+6. **📁 Dossier des niveaux** : où sont rangés vos niveaux (📂 Ouvrir, ou 🎛️ Changer dans Réglages).
 
 **🧙 Lancer l'assistant** termine la configuration.
 
@@ -258,11 +259,21 @@ Un niveau se joue sur une **carte entièrement neuve** : rien n'est repris des n
      - **Flammes** : choisissez-en une dans la liste du haut, puis cliquez sur la carte. **Clic droit** pour la retirer.
      - **À droite** : nombre d'objets et de pièges de l'étape choisie, **🎯 Objets à leur place automatique**, copier ou supprimer l'étape.
      - Molette pour défiler, zoom en haut, **Ctrl+Z** pour annuler. **✅ Valider** reporte tout dans le niveau ; pensez ensuite à **💾 Enregistrer**.
-     - Les ennemis, le rythme et les événements se règlent toujours dans la carte « Étapes ».
+     - Les ennemis, le rythme et le choix des événements se règlent toujours dans la carte « Étapes ». La grille, la porte et les lance-flammes se déplacent ici, à la souris.
+     - **🪄 Retoucher l'image** : pour corriger un défaut de l'image ou y ajouter un décor, avec l'IA locale ou Cloudflare.
+       1. **Encadrez** l'endroit à la souris, ou cliquez sur un raccord 🧵 (cartes peintes par l'IA).
+       2. **Écrivez** votre demande : « un personnage est présent », « le raccord entre l'image 2 et l'image 3 est trop voyant », « ajoute un distributeur de boissons contre le mur », « remplace la porte rouge par une porte bleue ».
+       3. **✨ Proposer la retouche** : l'avant et l'après s'affichent. **✅ Accepter**, **🔄 Relancer** (vous pouvez changer la phrase) ou **✖️ Refuser**. Sans votre accord, l'image ne change pas.
+       - Un décor ajouté est **peint** : on ne peut ni le casser ni le ramasser. Pour cela, ajoutez un objet 📦 ou 🔪 à l'étape.
+       - Encadrez au plus près : tout ce qui est dans le cadre peut changer.
+
+       ![Encadrer et écrire la demande](images/capture-retouche.png)
+       ![L'avant et l'après](images/capture-retouche-avant-apres.png)
 
      ![L'éditeur visuel](images/capture-editeur-visuel.png)
    - **🎞️ Animations** (sous les curseurs) : ce sont les animations du jeu lui-même, posées sur votre carte.
      - **Ambiance** sur toute la carte : 🌧️ pluie (celle du niveau 3), 🍂 feuilles au vent, 🌸 pétales au vent (niveau 6), ✨ poussière dans l'air.
+     - **Lieu** (0.3.4, « 🧩 Éléments de décor ») : reconnu dans la description de la carte, ou à choisir dans la liste. Il décide de la matière des lance-flammes, des murs de la grille et de la porte, des torches et braseros, et des objets cassables.
      - **Flammes automatiques** : choisissez 🔥 torches, 🕯️ bougies ou 🛢️ feux de tonneau « le long de la carte ». Le logiciel **dessine lui-même les supports** dans l'image (appliques au mur du fond à hauteur de tête, chandeliers en laiton ou braseros en tonneau au fond du sol), à intervalles réguliers, et le jeu y allume ses flammes animées : elles tombent toujours pile sur leur support. L'aperçu les montre par un repère un peu transparent ; les supports apparaissent dans le jeu.
      - **Image peinte par l'IA** (0.3.2) : pas de flammes automatiques, le choix est grisé. Leurs supports dessinés à plat juraient avec la peinture (tonneau enflammé hors décor). Posez une flamme **à la main** sur une torche ou un feu déjà peint dans l'image.
      - **Flammes à la main** : choisissez une flamme puis **cliquez sur l'aperçu**, à l'endroit d'un support déjà dessiné dans l'image (applique, chandelier, tonneau). Si l'image n'en a pas à cet endroit, cochez **🖌️ Dessiner aussi le support**. Un clic sur une flamme la retire ; **🧹 Retirer** enlève toutes les flammes (40 posées à la main au plus).
@@ -277,8 +288,9 @@ Un niveau se joue sur une **carte entièrement neuve** : rien n'est repris des n
    - **Événement 🧪** (à l'essai), au début de l'étape, avec les objets du jeu (ils apportent leur propre image) :
      - 🚪 **une grille s'ouvre et des ennemis en sortent** : la grille de cellule du niveau 2, au fond de la zone de combat ; elle s'ouvre peu après votre arrivée, une fois la cellule à l'écran ; la moitié des ennemis de l'étape (4 au plus) attendent derrière. Dès votre arrivée, elle s'ouvre, ils sortent et elle se referme ; le reste de la vague arrive 2 s plus tard. Les histoires ne la proposent que dans une prison ou un commissariat (c'est une cellule de prison, avec son bruit de porte). Le logiciel dessine dans la carte une cellule (mur en parpaings teinté aux couleurs du décor, encadrement d'acier, intérieur sombre éclairé par un néon) juste derrière la grille, pour qu'elle ne flotte pas au milieu du décor ;
      - 💥 **un Donovan défonce une porte** (comme au début du niveau 1), en plus des ennemis de l'étape. Le logiciel dessine dans la carte une petite entrée en briques (encadrement, couloir sombre, applique) juste derrière la porte, pour qu'elle ne flotte pas au milieu du décor ;
-     - 🔥 **lance-flammes aux bords** : deux lance-flammes du mode Survie, à gauche et à droite de la zone de combat, avec leur buse du jeu posée au sol (le feu en sort).
+     - 🔥 **lance-flammes aux bords** : deux lance-flammes du mode Survie, à gauche et à droite de la zone de combat, peints dans la matière du lieu et posés au sol (le feu sort de leur bouche).
      Un rocher qui tombe n'existe pas dans le jeu.
+     - « ✨ Selon le lieu » (0.3.4, par défaut) prend des objets assortis à la carte et les fait alterner. Choisir un objet précis l'impose à toute l'étape.
    - **Au sol** : 0 à 3 objets posés par terre dès le début de l'étape, sans caisse à casser (mêmes choix que le contenu des objets cassables : armes variées, vie et argent, un objet précis…). L'aperçu les montre à leur place.
    - **Piège** : 💨 **jets de vapeur** (les vannes au sol du niveau 5) ou 🌋 **jets de lave** (les bouches du volcan du mode Survie), 1 à 3 dans la zone de combat. Ils jaillissent à tour de rôle et blessent tout le monde, ennemis compris. Ils apportent leur propre base dessinée (vanne, bouche) : rien n'est peint sur la carte. L'aperçu les montre par 💨 ou 🌋.
    - **Au hasard** (🎲, histoires, IA, analyse des décors) : environ une étape sur trois reçoit une arme ou de la vie posée au sol ; un piège assorti au lieu (vapeur pour une usine, un port, un égout ; lave pour un volcan, une forge) est posé sur une ou deux étapes sans événement, jamais à la première ni à celle de l'adversaire de fin.
@@ -484,19 +496,29 @@ Les réglages **ne se cumulent pas** : appliquer deux fois « 150 % » donne tou
 - Après une restauration, cliquez sur **💾 Appliquer** (onglet 🎮 Jeu) pour écrire les réglages dans le jeu.
 
 ### 14.9 L'intelligence artificielle 🤖
-Facultatif. Le plus simple est de passer par **🚀 Configuration initiale** (étapes 3 et 4). Tous les détails sont dans **🎛️ Réglages**, onglet **🤖 Intelligence artificielle** :
+Facultatif. Le plus simple est de passer par **🚀 Configuration initiale** (étapes 3, 4 et 5). Tous les détails sont dans **🎛️ Réglages**, onglet **🤖 Intelligence artificielle** :
 
 ![Réglages, onglet Intelligence artificielle](images/capture-reglages-ia.png)
 
 
-- **🖼️ Qui crée l'image des cartes ?** Aucune (carte dessinée), **IA locale** (un serveur compatible OpenAI sur votre PC ou votre réseau, par exemple Unsloth Studio avec FLUX.2 klein chargé), **🆓 Cloudflare Workers AI** (gratuit avec une limite par jour) ou **OpenAI** (payant).
-- **🆓 Cloudflare Workers AI** (0.3.3), sans IA locale ni carte bancaire :
+- **🖼️ Qui crée l'image des cartes ?** Aucune (carte dessinée), **IA locale** (un serveur compatible OpenAI sur votre PC ou votre réseau, par exemple Unsloth Studio avec FLUX.2 klein chargé) ou **OpenAI** (payant). C'est l'IA **habituelle** : Cloudflare peut la remplacer pour une partie des demandes.
+- **🆓 Cloudflare Workers AI** (encadré séparé, sous le premier), sans IA locale ni carte bancaire :
   1. Créez un compte sur dash.cloudflare.com, puis menu **AI** ➜ **Workers AI** ➜ **Use REST API**.
   2. Copiez l'**Account ID** (32 caractères) dans « Identifiant du compte ».
-  3. **Create a Workers AI API Token** ➜ **Create API Token**, puis collez le jeton dans « Jeton Cloudflare ».
-  4. **🔌 Tester Cloudflare** (ne consomme rien), choisissez Cloudflare dans « Qui crée l'image des cartes ? », puis **Enregistrer**.
+  3. **Create a Workers AI API Token** ➜ **Create API Token**, puis collez le jeton dans « Jeton ».
+  4. **🔌 Tester Cloudflare** (ne consomme rien), choisissez ce que vous lui confiez, puis **💾 Enregistrer Cloudflare**.
 
-  Part gratuite : 10 000 neurones par jour, remise à zéro à 1 h du matin (2 h en été). Estimation, pas encore mesurée : 1 500 à 2 500 neurones par carte, 3 000 à 4 000 en qualité haute. Quand elle est épuisée, relancez la carte le lendemain. Les raccords peuvent se voir un peu plus qu'avec l'IA locale.
+  ![L'encadré Cloudflare](images/capture-cloudflare.png)
+
+  Deux choix séparés, un pour les **images** et un pour les **textes** :
+  - 🚫 **Aucune** : l'IA habituelle fait tout ;
+  - 🐢 **Longues seulement** : carte de niveau, histoire, une arène par lieu ; pour les textes, imaginer une histoire ou analyser plusieurs cartes. Votre PC reste libre pendant ce temps ;
+  - ⚡ **Courtes seulement** : une arène, une retouche ; pour les textes, analyser une carte. La part gratuite dure plus longtemps ;
+  - 🆓 **Toutes**.
+
+  Sous chaque choix, le logiciel écrit quelle IA fera quoi.
+
+  Part gratuite : 10 000 neurones par jour, remise à zéro à 1 h du matin (2 h en été). Estimation, pas encore mesurée : 1 500 à 2 500 neurones par carte, 3 000 à 4 000 en qualité haute. Un texte devrait en demander moins de 500. Quand elle est épuisée, la demande s'arrête avec un message : relancez le lendemain, ou rendez cette demande à votre IA habituelle. Les raccords peuvent se voir un peu plus qu'avec l'IA locale.
 - **🧠 Qui imagine les niveaux ?** Le logiciel seul (gratuit), **🆓 Gemini** ou **🆓 Groq** (gratuits avec une clé gratuite : aistudio.google.com ➜ « Get API key », console.groq.com ➜ « API Keys »), **Claude d'Anthropic** ou **OpenAI** (payants à l'usage ; un abonnement Claude Pro ne donne pas de clé API) ou l'**IA locale** (indiquez alors le nom du modèle de texte). Si Gemini est surchargé, le logiciel réessaie tout seul ; sinon changez de modèle dans la liste.
 - **Adresse de l'IA locale** (par exemple `http://mon-pc:8888`) et **taille d'une image** (multiples de 16). **2048x880** est conseillé : c'est le plus grand format que l'IA locale (FLUX.2 klein) peint d'un coup ; l'ancienne taille par défaut (1792x768) passe d'elle-même à 2048x880.
 - **🖼️ Liste des modèles (Configuration initiale ➜ étape 4)** : après « 🔌 Tester la connexion », le studio affiche votre carte graphique, la place libre, et chaque modèle d'images avec son état (✅ chargé, 💾 sur le PC, 📥 à télécharger avec sa taille). ⭐ marque celui qui convient à votre PC : 🌟 FLUX.3 klein dès 12 Go, ⚡ 4B de 8 à 12 Go ; en dessous, le studio prévient que ce sera très lent. Un clic sur « 📥 Télécharger et utiliser » ou « ✅ Utiliser ce modèle » le charge et le choisit. 🌟 FLUX.3 klein dessine les arènes (sans finition HD, il peint déjà net) ; pour les niveaux, le studio charge de lui-même le 9B (ou le 4B).
@@ -518,7 +540,7 @@ L'IA ne touche jamais aux règles du jeu : les ennemis, étapes, objets et boss 
 - **Si Steam a réparé le jeu (« Vérifier l'intégrité des fichiers »)**, vos modifications ont été effacées par Steam. Réappliquez vos réglages.
 - **Le catalogue ne s'affiche pas** : vérifiez votre connexion internet. GameBanana est peut-être momentanément indisponible.
 - **« Chargez d'abord un modèle dans votre IA locale »** : 🚀 Configuration initiale, étape 4, **📥 Charger le modèle d'images conseillé** ; ou chargez-le dans Unsloth Studio, puis réessayez.
-- **« L'IA a répondu, mais pas ce qui était demandé »** ou erreur 503 / 429 : le service gratuit est surchargé ou la limite du jour est atteinte. Réessayez plus tard, ou passez à l'autre IA gratuite (Groq ⇄ Gemini).
+- **« L'IA a répondu, mais pas ce qui était demandé »** ou erreur 503 / 429 : le service gratuit est surchargé ou la limite du jour est atteinte. Réessayez plus tard, ou passez à une autre IA gratuite (Groq, Gemini ou Cloudflare).
 - **Unsloth Studio refuse la demande (401 / 403)** : collez la clé d'accès d'Unsloth Studio dans 🚀 Configuration initiale, étape 4.
 - **Une erreur s'affiche** : le détail est noté dans `%LOCALAPPDATA%\SOR4ModStudio\journal.txt`.
 - **Pour signaler un problème** : ❓ Aide ➜ **📋 Copier le diagnostic**, puis collez le texte (Ctrl+V) dans votre message. Il contient les versions du logiciel et du jeu, l'état du menu perso et la fin du journal ; ni clé, ni mot de passe, et votre dossier personnel est remplacé par `%USERPROFILE%`.

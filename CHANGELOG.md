@@ -5,6 +5,40 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.3.4] - 2026-12-27
+
+### Ajouté
+- 🪄 **Retoucher l'image par une phrase** (éditeur visuel ➜ « Retoucher l'image ») : on encadre un endroit, on écrit ce qui ne va pas ou ce qu'il faut ajouter (« un personnage est présent », « le raccord entre l'image 2 et l'image 3 est trop voyant », « ajoute un distributeur contre le mur »), et l'IA repeint cette zone seulement.
+- ✅ **Rien ne change sans accord** : une fenêtre montre l'avant et l'après, avec Accepter, Relancer (demande modifiable) et Refuser. Ctrl+Z annule aussi une retouche acceptée.
+- 🧵 Les raccords des cartes peintes par l'IA sont numérotés dans l'éditeur ; un clic, ou leur numéro dans la phrase, suffit à les choisir.
+- 🚪 **Événements déplaçables** dans l'éditeur visuel : grille et porte le long du mur, lance-flammes en profondeur.
+- 🆓 **Cloudflare au choix, pour les images et pour les textes** : on lui confie les demandes **longues** (carte de niveau, histoire, une arène par lieu, analyse de plusieurs cartes), les **courtes** (une arène, une retouche, l'analyse d'une carte), **toutes**, ou **aucune**. Le reste va à l'IA habituelle, par exemple le modèle local. Images et textes se règlent séparément.
+- 🧩 **Éléments de décor selon le lieu** : 13 lieux (rue, toits, chantier, usine, laboratoire, métro, port, luxe, club, temple, château, base militaire, bureaux), reconnus dans la description de la carte ou choisis à la main (« Lieu »), pour les niveaux et les arènes de Survie.
+  - **Lance-flammes** : 9 modèles peints, posés au sol, dont le feu sort exactement de la bouche (tuyau de fonte dans la rue, lion en bronze dans un penthouse, machine de scène au club, dragon de pierre au temple…).
+  - **Murs de la grille et de la porte** : brique, béton, tôle, carrelage, boiserie, pierre, panneaux de laboratoire ou de club.
+  - **Torches et braseros** : fer, bronze ou pierre.
+- 📦 **Objets cassables selon le lieu**, avec 11 objets du jeu en plus : caisse de navire, tonneaux rouge et toxique, fontaine à eau, tabourets et table de bar, fauteuil, chaises pliantes, armure. Un objet choisi à la main est gardé tel quel.
+- 🧠 Cloudflare peut maintenant imaginer les niveaux et regarder les images (modèle Gemma 4 26B), en plus de les peindre.
+
+### Modifié
+- Cloudflare a son propre encadré, le même dans Réglages ➜ 🤖 et dans 🚀 Configuration initiale (étape 5). Il dit en clair quelle IA fera quoi, et refuse un réglage incomplet. Un choix fait en 0.3.3 est repris (« toutes » les images).
+- L'assistant et la page Histoires nomment l'IA qui fera le travail. L'estimation de durée ou de neurones suit l'IA réellement utilisée.
+- Part gratuite épuisée : la demande s'arrête avec un message. Le logiciel ne passe jamais à une autre IA sans le dire.
+
+### Corrigé
+- 🔥 **Lance-flammes incohérent avec la carte** : la buse du jeu, faite pour descendre dans une fosse, semblait plantée à côté de son feu, dans la même matière partout.
+- 🗑️ **Objets hors sujet** (sacs poubelle dans un penthouse, vases sur les toits, tonneaux sur une piste de danse) : ils venaient d'un tirage au hasard parmi tous les objets. Les niveaux déjà installés sont mis à jour tout seuls ; un objet choisi à la main avant la 0.3.4 est à choisir de nouveau.
+- Les objets cassables ne se posent plus devant les lance-flammes.
+- 🚪 **Prisonnier resté enfermé derrière la grille**, ce qui bloquait l'étape : le logiciel reprenait un prisonnier du niveau 2-1 dont la sortie ne convient qu'à sa cellule d'origine. Il en prend un qui sort tout droit, et tous sortent avant que la grille ne se referme. Les niveaux déjà installés sont mis à jour tout seuls.
+
+### Vérifié
+- Grille, porte et lance-flammes déplacés : **vus en jeu** à leur nouvelle place (copie d'essai, Ruelle Sombre 2). Prisonnier sorti, étapes de la grille et de la porte terminées.
+- Décors et objets selon le lieu : **vus en jeu** dans la rue, le métro, les docks, le club, le laboratoire, la tour, le penthouse et un château (lance-flammes, objets, contenu libéré). Murs, torches et braseros contrôlés sur l'image de 8 vraies cartes, pas en jeu. Arènes de Survie : couvertes par les tests seulement.
+- Choix de l'IA selon la longueur, demandes de texte et d'image à regarder, part épuisée : couverts par les tests ; écrans contrôlés par captures.
+- Retouche essayée avec l'IA locale (FLUX.2 9B) sur une copie de deux vrais niveaux : ajout, effacement, trois raccords ; refus, relance, acceptation et annulation rejoués dans le logiciel.
+- Raccord entre deux images très différentes : plus de coupure, mais un léger dédoublement ou un journal étiré peut rester. « Relancer » propose une autre version.
+- **Pas encore vérifié** : Cloudflare avec un vrai compte (cartes, textes, retouche, consommation).
+
 ## [0.3.3] - 2026-12-27
 
 ### Ajouté

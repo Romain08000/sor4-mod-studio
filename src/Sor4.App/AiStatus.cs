@@ -17,13 +17,29 @@ public static class AiStatus
                (texts.Count > 0 ? $" · texte chargé : {string.Join(", ", texts)}" : "");
     }
 
+    /// <summary>Nom en clair d'une IA.</summary>
+    public static string Name(string provider, bool images) => provider switch
+    {
+        AiSettings.Local => "votre IA locale", AiSettings.Cloudflare => "Cloudflare", AiSettings.OpenAi => "OpenAI",
+        AiSettings.Gemini => "Gemini", AiSettings.Groq => "Groq", AiSettings.Anthropic => "Claude",
+        _ => images ? "aucune IA (le logiciel dessine)" : "aucune IA (le logiciel seul)",
+    };
+
+    /// <summary>IA qui fera une demande de cette longueur, et si elle est prête.</summary>
+    public static (string Name, bool Ready) Who(bool images, AiJob job)
+    {
+        var s = Services.Studio!.State.Ai.For(job);
+        var c = AiKeyStore.Client(job);
+        return (Name(images ? s.ImageProvider : s.TextProvider, images), images ? c.CanDraw : c.CanDesign);
+    }
+
     /// <summary>
     /// Avant une création : si l'IA locale doit servir, vérifie qu'elle répond et qu'un modèle d'images est chargé.
     /// Renvoie null si tout va bien, sinon le message à montrer.
     /// </summary>
-    public static async Task<string?> CheckLocalAsync(bool forImages, bool forText)
+    public static async Task<string?> CheckLocalAsync(bool forImages, bool forText, AiJob job)
     {
-        var st = Services.Studio!.State.Ai;
+        var st = Services.Studio!.State.Ai.For(job);
         bool img = forImages && st.ImageProvider == AiSettings.Local, txt = forText && st.TextProvider == AiSettings.Local;
         if (!img && !txt) return null;
         var r = await AiKeyStore.Client().ProbeLocalAsync();

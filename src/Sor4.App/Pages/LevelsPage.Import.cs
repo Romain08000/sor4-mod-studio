@@ -130,7 +130,7 @@ public sealed partial class LevelsPage
         };
         if (dlg.ShowDialog() != true || dlg.FileNames.Length == 0) return;
         var files = dlg.FileNames.OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase).ToList();
-        var an = new DecorAnalyzer();
+        var an = new DecorAnalyzer(files.Count);
         bool analyze = MainWindow.Confirm($"🔍 Analyser les {files.Count} carte(s) pendant l'import ?\n\n{AnalyzerIntro(an)}\n\n" +
             "Oui : ambiance (pluie, feuilles…), flammes (torches, bougies, braseros, avec leurs supports dessinés par le logiciel) et événements (grille, porte, lance-flammes) " +
             "sont ajoutés seulement si le décor s'y prête.\nNon : import sans animation (vous pourrez analyser plus tard avec « 🔍 Analyser les cochés »).");

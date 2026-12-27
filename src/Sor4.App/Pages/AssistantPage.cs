@@ -65,12 +65,13 @@ public sealed class AssistantPage : UserControl, IRefreshable, IShotStep
         return card;
     }
 
+    /// <summary>IA qui fera le travail. Un niveau ou une histoire sont des demandes longues.</summary>
     private static string AiState(bool images)
     {
-        var c = AiKeyStore.Client();
-        return images
-            ? (c.CanDraw ? "✅ L'IA des images est prête." : "➖ Pas d'IA des images : le logiciel dessinera la carte (réglable dans 🚀 Configuration initiale, étape 4).")
-            : (c.CanDesign ? "✅ L'IA qui imagine les niveaux est prête." : "➖ Pas d'IA de texte : le logiciel imaginera les niveaux seul (gratuit avec Groq ou Gemini : 🚀 Configuration initiale, étape 3).");
+        var (who, ready) = AiStatus.Who(images, Sor4.Core.Ai.AiJob.Long);
+        if (ready) return images ? $"✅ Images dessinées par {who}." : $"✅ Niveaux imaginés par {who}.";
+        return images ? "➖ Pas d'IA des images prête : le logiciel dessinera la carte (🚀 Configuration initiale, étapes 4 et 5)."
+                      : "➖ Pas d'IA de texte prête : le logiciel imaginera les niveaux seul (gratuit avec Groq, Gemini ou Cloudflare : 🚀 Configuration initiale, étapes 3 et 5).";
     }
 
     private static ComboBox Combo(string label, int selected, params string[] items)
@@ -129,7 +130,7 @@ public sealed class AssistantPage : UserControl, IRefreshable, IShotStep
         // ③ La carte
         var decors = LevelsPage.Standard();
         if (_decor.Length == 0 && decors.Count > 0) _decor = decors[0].Id;
-        bool canDraw = AiKeyStore.Client().CanDraw;
+        bool canDraw = AiKeyStore.Client(Sor4.Core.Ai.AiJob.Long).CanDraw;
         if (_map == Assistant.MapAi && !canDraw) _map = Assistant.MapDecor;
         var mapBox = Ui.Stack();
         var mapDetail = Ui.Stack();
@@ -338,7 +339,7 @@ public sealed class AssistantPage : UserControl, IRefreshable, IShotStep
         var diff = Combo("Difficulté", 1, "🙂 Facile", "😠 Normal", "🔥 Difficile", "💀 Mania");
         var vol = Combo("Longueur des niveaux", 1, "⚡ Courts (4 à 6 étapes)", "⚔️ Normaux (5 à 7 étapes)", "🏋️ Longs (6 à 8 étapes)");
         var retro = new CheckBox { Content = "🕹️ Ajouter des ennemis rétro (SOR1 à 3) dans la 2e moitié" };
-        var c = AiKeyStore.Client();
+        var c = AiKeyStore.Client(Sor4.Core.Ai.AiJob.Long);
         var useAi = new CheckBox { Content = "🧠 Laisser l'IA imaginer les niveaux", IsChecked = c.CanDesign, IsEnabled = c.CanDesign };
         var useImg = new CheckBox { Content = "✨ Faire dessiner les cartes par l'IA", IsChecked = c.CanDraw, IsEnabled = c.CanDraw };
         return Ui.Card(Ui.Stack(

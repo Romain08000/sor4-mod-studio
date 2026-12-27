@@ -59,5 +59,9 @@ public static class AiKeyStore
 
     private static string? Pick(string? value, string? old) => value == null ? old : value.Trim().Length == 0 ? null : value.Trim();
 
+    /// <summary>IA habituelle (essais de connexion, choix du modèle local). Pour un traitement, préciser sa longueur.</summary>
     public static AiClient Client() => new(Services.Http, Services.Studio!.State.Ai, Load());
+
+    /// <summary>IA chargée d'une demande de cette longueur : Cloudflare si elle lui est confiée, sinon l'IA habituelle.</summary>
+    public static AiClient Client(AiJob job) => new(Services.Http, Services.Studio!.State.Ai.For(job), Load());
 }

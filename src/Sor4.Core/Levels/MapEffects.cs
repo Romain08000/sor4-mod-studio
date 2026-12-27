@@ -172,9 +172,17 @@ public static class MapEffects
 
     /// <summary>Mot entier présent dans la description (« abandonn* » : début de mot).</summary>
     // Sans accents des deux côtés : « egouts » (nom de fichier) trouve « égout ».
-    private static bool Has(string scene, params string[] words) => words.Any(w => System.Text.RegularExpressions.Regex.IsMatch(Plain(scene),
+    internal static bool Has(string scene, params string[] words) => words.Any(w => System.Text.RegularExpressions.Regex.IsMatch(Plain(scene),
         @"(?<![\p{L}])" + System.Text.RegularExpressions.Regex.Escape(Plain(w.TrimEnd('*'))) + (w.EndsWith('*') ? "" : @"s?(?![\p{L}])"),
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant));
+
+    /// <summary>Place du mot dans la description (-1 : absent).</summary>
+    internal static int IndexOfWord(string scene, string w)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(Plain(scene), @"(?<![\p{L}])" + System.Text.RegularExpressions.Regex.Escape(Plain(w.TrimEnd('*'))) + (w.EndsWith('*') ? "" : @"[sx]?(?![\p{L}])"),
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        return m.Success ? m.Index : -1;
+    }
 
     private static string Plain(string s) =>
         new string(s.Normalize(NormalizationForm.FormD).Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray());
@@ -454,32 +462,8 @@ public static class MapEffects
             foreach (var f in o.GetAll(1).ToList()) o.Remove(f);
             o.Fields.Insert(0, ProtoField.CreateBytes(1, Encoding.UTF8.GetBytes($"effet_{n++}")));
         }
-        // Buses animées des lance-flammes, reprises du décor du jeu (dessin et animation d'origine) : arène des gladiateurs
-        // (6 buses, 3 couloirs) et étapes « lance-flammes » des niveaux. Le piège allume sa buse par le nom du lien (11.20.2).
-        var flames = NewMapBuilder.FlameNozzles(s).Select(z => (z.X, z.Y, z.FacingLeft, Model: NewMapBuilder.NozzleLink(z.FacingLeft, z.Lane), Link: NewMapBuilder.NozzleLink(z.FacingLeft, z.Lane)))
-            .Concat(StopFlames(s).Select(f => (f.X, f.Y, f.FacingLeft, Model: NewMapBuilder.NozzleLink(f.FacingLeft, 1), f.Link))).ToList();
-        if (flames.Count > 0)
-        {
-            var decor = ProtoMessage.Parse((bf.Find("DecorData", NewMapBuilder.FlameThrowerDecor)
-                ?? throw new InvalidDataException("Décor des lance-flammes absent du jeu (contenu téléchargeable ?).")).Payload);
-            var protos = new List<ProtoMessage>();
-            void Bases(ProtoMessage o)
-            {
-                if (o.GetMessage(11)?.GetMessage(1)?.Get(1)?.String == NewMapBuilder.FlameThrowerBase) protos.Add(o);
-                foreach (var c in o.GetAll(5)) if (c.AsMessage() is { } cm) Bases(cm);
-            }
-            foreach (var top in decor.GetAll(8).Select(f => f.AsMessage()).OfType<ProtoMessage>()) Bases(top);
-            foreach (var z in flames)
-            {
-                var proto = protos.FirstOrDefault(p => p.GetMessage(11)?.GetMessage(20)?.Get(2)?.String == z.Model)
-                    ?? throw new InvalidDataException("Buse de lance-flammes absente du décor du jeu : " + z.Model);
-                var o = PlaceAt(proto, z.X + (z.FacingLeft ? 1 : -1) * NewMapBuilder.NozzleToFire, z.Y - 0.08);
-                // Simple décor : sans le lien vers un piège (11.20), qui empêchait le lance-flammes de tirer.
-                if (o.GetMessage(11) is { } sp) { foreach (var f in sp.GetAll(20).ToList()) sp.Remove(f); Replace(o, 11, sp); }
-                objects.Add(o);
-            }
-            if (!anims.Contains(NewMapBuilder.FlameThrowerBase)) anims.Add(NewMapBuilder.FlameThrowerBase);
-        }
+        // Les lance-flammes n'ont pas d'objet ici : leur dessin, propre au lieu, est peint dans la carte (MapSupports.Paint). La buse
+        // du jeu a un long pied fait pour descendre dans une fosse : dans une rue, elle semblait plantée à côté de son feu.
         var deps = new List<(string, string)>();
         foreach (var a in anims)
         {
@@ -524,8 +508,8 @@ public static class MapEffects
         return new Templates
         {
             GateNode = Nodes(gateGroup).First(n => RefOf(n, 16) == GateHazard),
-            // Prisonnier de la cellule du niveau 2-1 : il attend, puis sort quand on le libère.
-            Prisoner = Nodes(gateGroup).Where(n => n.Get(4) != null).Last(),
+            // Prisonnier de la cellule du niveau 2-1 : il attend, puis sort tout droit quand on le libère.
+            Prisoner = Nodes(gateGroup).First(n => n.Get(4) != null && LeavesStraight(n)),
             Opening = gateFns.First(f => f.GetMessage(58)?.Get(2)?.String == "Opening"),
             Closing = gateFns.First(f => f.GetMessage(58)?.Get(2)?.String == "Closing"),
             Release = gateFns.First(f => f.GetMessage(2) is { } c && c.GetMessage(6)?.Get(1)?.String == "0"),
@@ -534,6 +518,41 @@ public static class MapEffects
             ActivatePlaced = activate,
             FlameNode = Groups(Level(bf, FlameLevel)).SelectMany(Nodes).First(n => RefOf(n, 16) == FlameThrower),
         };
+    }
+
+    private static IEnumerable<ProtoMessage> Actions(ProtoMessage character) =>
+        character.GetMessage(4)?.GetMessage(7)?.GetMessage(2)?.GetMessage(3)?.GetAll(1).Select(f => f.AsMessage()).OfType<ProtoMessage>() ?? Enumerable.Empty<ProtoMessage>();
+
+    /// <summary>
+    /// Les prisonniers du 2-1 n'ont pas tous la même sortie : placés loin sur le côté, certains marchent d'abord vers la gauche, et
+    /// l'un d'eux attend deux ordres. Repris derrière une grille posée ailleurs, il restait sur place et l'étape ne finissait jamais
+    /// (vu en jeu le 27/12/2026). Celui qui convient partout : une attente, une pause, une seule marche vers le bas (sens 3).
+    /// </summary>
+    private static bool LeavesStraight(ProtoMessage character)
+    {
+        var a = Actions(character).ToList();
+        return a.Count(x => x.GetMessage(22) is not null) == 1 && a.Any(x => x.GetMessage(2) is not null)
+            && a.Where(x => x.GetMessage(16) is not null).Select(x => x.GetMessage(16)!.Get(4)?.Int64).SequenceEqual(new long?[] { 3 });
+    }
+
+    /// <summary>
+    /// Prisonnier prêt derrière la grille : seul l'ordre de la grille le réveille (sinon un joueur à moins de 4 unités le fait partir
+    /// avant l'ouverture), et chacun sort un peu après le précédent.
+    /// </summary>
+    private static ProtoMessage Prisoner(Templates t, string character, double x, double y, int pauseFrames)
+    {
+        var n = PlacedCharacter(t.Prisoner, character, 0, x, y);
+        var c = n.GetMessage(4)!; var brain = c.GetMessage(7)!; var two = brain.GetMessage(2)!; var script = two.GetMessage(3)!;
+        var done = new ProtoMessage();
+        foreach (var f in script.Fields)
+        {
+            if (f.Number != 1 || f.AsMessage() is not { } action) { done.Fields.Add(f); continue; }
+            if (action.GetMessage(22) is { } wait) { Replace(wait, 2, Fix(0)); Replace(action, 22, wait); }
+            if (action.GetMessage(2) is { } pause) { pause.SetVarint(1, (ulong)pauseFrames); Replace(action, 2, pause); }
+            done.Fields.Add(ProtoField.CreateMessage(1, action));
+        }
+        Replace(two, 3, done); Replace(brain, 2, two); Replace(c, 7, brain); Replace(n, 4, c);
+        return n;
     }
 
     private static ProtoMessage Fix(double v) { var m = new ProtoMessage(); m.SetVarint(1, unchecked((ulong)(long)Math.Round(v * 65536))); return m; }
@@ -560,24 +579,34 @@ public static class MapEffects
     }
 
     /// <summary>Position de la grille de cellule dans la zone de combat (unités), partagée avec la cellule peinte.</summary>
-    public static double GateX(double arenaX) => arenaX + NewMapBuilder.ArenaWidth / 2;
+    public static double GateX(double arenaX, MapStop stop) => arenaX + EventOffset(stop, NewMapBuilder.ArenaWidth / 2);
+
+    /// <summary>Marges de la grille et de la porte : leur mur peint et les ennemis qui en sortent restent dans la zone.</summary>
+    public const double EventMarginLeft = 4.0, EventMarginRight = 4.5;
+
+    private static double EventOffset(MapStop stop, double auto) => stop.EventSpot is { } p
+        ? Math.Clamp(p.X * NewMapBuilder.ArenaWidth, EventMarginLeft, NewMapBuilder.ArenaWidth - EventMarginRight) : auto;
+
+    /// <summary>Hauteur (unités) du jet des lance-flammes d'une étape : au milieu du sol, ou à la profondeur choisie.</summary>
+    public static double FlameY(MapStop stop, double floorLow, double floorHigh) =>
+        floorLow + (floorHigh - floorLow) * (stop.EventSpot is { } p ? Math.Clamp(p.Depth, 0.1, 0.9) : 0.5);
 
     /// <summary>Écart entre le bord haut du sol et le pied de la grille (unités).</summary>
     public const double GateBackOffset = 0.4;
 
     /// <summary>Pied des grilles de cellule dans l'image de la carte (pixels depuis la gauche), une par étape concernée.</summary>
     public static List<int> GatesPx(NewMapSpec s) => s.Stops.Where(st => st.Event == StopEvent.Gate)
-        .Select(st => (int)Math.Round((GateX(NewMapBuilder.StopX(s, st)) - NewMapBuilder.Left) * NewMapBuilder.PxPerUnit)).ToList();
+        .Select(st => (int)Math.Round((GateX(NewMapBuilder.StopX(s, st), st) - NewMapBuilder.Left) * NewMapBuilder.PxPerUnit)).ToList();
 
     /// <summary>Position de la porte défoncée dans la zone de combat (unités), partagée avec l'entrée peinte.</summary>
-    public static double DoorX(double arenaX) => arenaX + NewMapBuilder.ArenaWidth * 0.62;
+    public static double DoorX(double arenaX, MapStop stop) => arenaX + EventOffset(stop, NewMapBuilder.ArenaWidth * 0.62);
 
     /// <summary>Écart entre le bord haut du sol et le pied de la porte (unités).</summary>
     public const double DoorBackOffset = 0.2;
 
     /// <summary>Pied des portes défoncées dans l'image de la carte (pixels depuis la gauche), une par étape concernée.</summary>
     public static List<int> DoorwaysPx(NewMapSpec s) => s.Stops.Where(st => st.Event == StopEvent.DoorBreak)
-        .Select(st => (int)Math.Round((DoorX(NewMapBuilder.StopX(s, st)) - NewMapBuilder.Left) * NewMapBuilder.PxPerUnit)).ToList();
+        .Select(st => (int)Math.Round((DoorX(NewMapBuilder.StopX(s, st), st) - NewMapBuilder.Left) * NewMapBuilder.PxPerUnit)).ToList();
 
     /// <summary>
     /// Décalage de la vague d'une étape à grille (en dixièmes de seconde) : les prisonniers sortent d'abord, la grille se
@@ -597,7 +626,7 @@ public static class MapEffects
     {
         var nodes = new List<ProtoMessage>();
         var keys = new List<(int, ProtoMessage)>();
-        double back = floorHigh - 0.4, mid = (floorLow + floorHigh) / 2;
+        double back = floorHigh - 0.4, mid = FlameY(stop, floorLow, floorHigh);
         switch (stop.Event)
         {
             case StopEvent.Gate:
@@ -605,22 +634,15 @@ public static class MapEffects
                 // Comme la cellule du niveau 2-1 : la grille (id 0), les prisonniers derrière (id 0), puis ouverture,
                 // libération et fermeture.
                 // La cellule (mur, encadrement, intérieur sombre) est peinte dans la carte derrière la grille (MapSupports.Paint).
-                double gx = GateX(arenaX);
+                double gx = GateX(arenaX, stop);
                 nodes.Add(Node(t.GateNode, 0, gx, floorHigh - GateBackOffset));
                 for (int i = 0; i < gateEnemies.Count; i++)
-                    nodes.Add(PlacedCharacter(t.Prisoner, gateEnemies[i], 0, gx - 1.2 + i * 0.8, back + 0.4));
+                    nodes.Add(Prisoner(t, gateEnemies[i], gx + (i - (gateEnemies.Count - 1) / 2.0) * 0.7, back + 0.4, 10 + i * 8));
                 // Dès l'arrivée : la grille s'ouvre et libère ses prisonniers avant le reste de la vague (décalée de
                 // GateLead). Avant, l'ouverture (1 s) passait après la première attente « plus que N ennemis » de la vague,
                 // donc seulement une fois le premier groupe battu (vu en jeu : « la grille s'ouvre beaucoup trop tard »).
-                // Rythme du niveau 2-1 : les prisonniers se mettent d'abord en attente (état 1), la grille s'ouvre, ils sont
-                // libérés (état 2) une fois l'ouverture finie, puis elle se referme. Essai en jeu (27/12/2026) : libérés 0,1 s
-                // après l'ordre d'ouverture, sans mise en attente, et enfermés de nouveau 1 s plus tard, ils restaient
-                // derrière les barreaux toute l'étape. L'ouverture attend 1,5 s que la caméra ait amené la cellule
-                // à l'écran (à 0,5 puis 0,8 s, les prisonniers étaient déjà dehors quand elle apparaissait).
-                var prime = Copy(t.Release);
-                var p2 = prime.GetMessage(2)!; var p56 = p2.GetMessage(2)!.GetMessage(56)!;
-                p56.SetVarint(1, 1); var p2b = p2.GetMessage(2)!; Replace(p2b, 56, p56); Replace(p2, 2, p2b); Replace(prime, 2, p2);
-                keys.Add((0, prime));
+                // L'ouverture attend 1,5 s que la caméra ait amené la cellule à l'écran. Elle dure 2 s (120 images), puis la
+                // grille se referme d'elle-même, même sans ordre : les prisonniers doivent être sortis avant.
                 keys.Add((15, Copy(t.Opening)));
                 keys.Add((18, Copy(t.Release)));
                 keys.Add((GateLead - 2, Copy(t.Closing)));
@@ -630,7 +652,7 @@ public static class MapEffects
             {
                 // Comme le début du niveau 1-1 : la porte, et un Donovan derrière qui la défonce dès l'arrivée.
                 // L'entrée (mur et ouverture sombre) est peinte dans la carte au même endroit (MapSupports.Paint).
-                double dx = DoorX(arenaX);
+                double dx = DoorX(arenaX, stop);
                 nodes.Add(Node(t.DoorNode, 40, dx, floorHigh - DoorBackOffset));
                 nodes.Add(Node(t.Breaker, 41, dx + 2.0, back - 0.2));
                 var act = Copy(t.ActivatePlaced);
@@ -673,9 +695,9 @@ public static class MapEffects
     public static List<(double X, double Y, bool FacingLeft, string Link)> StopFlames(NewMapSpec s)
     {
         var list = new List<(double, double, bool, string)>();
-        double mid = NewMapBuilder.Bottom + (s.FloorBottomPx + s.FloorTopPx) / 2.0 / NewMapBuilder.PxPerUnit;
         foreach (var st in s.Stops.Where(st => st.Event == StopEvent.FlameThrowers))
         {
+            double mid = FlameY(st, NewMapBuilder.Bottom + s.FloorBottomPx / NewMapBuilder.PxPerUnit, NewMapBuilder.Bottom + s.FloorTopPx / NewMapBuilder.PxPerUnit);
             double ax = NewMapBuilder.StopX(s, st);
             list.Add((ax + NewMapBuilder.NozzleInset, mid, false, StopFlameLink(ax, false)));
             list.Add((ax + NewMapBuilder.ArenaWidth - NewMapBuilder.NozzleInset, mid, true, StopFlameLink(ax, true)));

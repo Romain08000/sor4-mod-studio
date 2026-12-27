@@ -57,16 +57,18 @@ public sealed class MapSpot
     public (double X, double Y) ToGame(NewMapSpec s, MapStop stop)
     {
         var (low, high) = Floor(s);
-        return (NewMapBuilder.StopX(s, stop) + NewMapBuilder.ArenaWidth * Math.Clamp(X, MinX, MaxX), low + (high - low) * Math.Clamp(Depth, MinDepth, MaxDepth));
+        var (x0, w) = NewMapBuilder.Zone(s, stop);
+        return (x0 + w * Math.Clamp(X, MinX, MaxX), low + (high - low) * Math.Clamp(Depth, MinDepth, MaxDepth));
     }
 
     /// <summary>Place relative d'un point en unités du jeu (bornée).</summary>
     public static MapSpot FromGame(NewMapSpec s, MapStop stop, double x, double y)
     {
         var (low, high) = Floor(s);
+        var (x0, w) = NewMapBuilder.Zone(s, stop);
         return new MapSpot
         {
-            X = Math.Round(Math.Clamp((x - NewMapBuilder.StopX(s, stop)) / NewMapBuilder.ArenaWidth, MinX, MaxX), 4),
+            X = Math.Round(Math.Clamp((x - x0) / w, MinX, MaxX), 4),
             Depth = Math.Round(Math.Clamp((y - low) / Math.Max(0.01, high - low), MinDepth, MaxDepth), 4),
         };
     }
@@ -95,6 +97,8 @@ public sealed class MapStop
     public int Crates { get; set; } = 2;
     /// <summary>Objet du jeu utilisé (voir <see cref="NewMapBuilder.CrateKinds"/>).</summary>
     public string CrateKind { get; set; } = "objects/object_barrel_blue";
+    /// <summary>Objet choisi à la main : gardé tel quel. Sinon il suit le lieu de la carte (<see cref="MapPlaces.CrateFor"/>, 0.3.4).</summary>
+    public bool CrateChosen { get; set; }
     public CrateLoot Loot { get; set; } = CrateLoot.Mix;
     /// <summary>Objet précis (arme, vie…) quand <see cref="Loot"/> vaut <see cref="CrateLoot.Specific"/>.</summary>
     public string LootItem { get; set; } = "objects/pickup_knife";
@@ -116,6 +120,11 @@ public sealed class MapStop
     public List<MapSpot>? CrateSpots { get; set; }
     public List<MapSpot>? GroundSpots { get; set; }
     public List<MapSpot>? TrapSpots { get; set; }
+    /// <summary>
+    /// Place choisie de l'événement (0.3.4) : la grille et la porte se déplacent le long du mur (X), les lance-flammes en
+    /// profondeur (Depth). Null = place automatique.
+    /// </summary>
+    public MapSpot? EventSpot { get; set; }
 
     public int Total => Enemies.Sum(e => Math.Max(0, e.Count));
 
@@ -123,10 +132,10 @@ public sealed class MapStop
     {
         Position = Position, Enemies = Enemies.Select(e => e.Clone()).ToList(), Rhythm = Rhythm,
         GroupSize = GroupSize, DelaySeconds = DelaySeconds, Side = Side,
-        Crates = Crates, CrateKind = CrateKind, Loot = Loot, LootItem = LootItem, Relay = Relay, Event = Event,
+        Crates = Crates, CrateKind = CrateKind, CrateChosen = CrateChosen, Loot = Loot, LootItem = LootItem, Relay = Relay, Event = Event,
         GroundItems = GroundItems, GroundLoot = GroundLoot, GroundItem = GroundItem, Trap = Trap, Traps = Traps,
         CrateSpots = CrateSpots?.Select(p => p.Clone()).ToList(), GroundSpots = GroundSpots?.Select(p => p.Clone()).ToList(),
-        TrapSpots = TrapSpots?.Select(p => p.Clone()).ToList(),
+        TrapSpots = TrapSpots?.Select(p => p.Clone()).ToList(), EventSpot = EventSpot?.Clone(),
     };
 }
 
@@ -152,6 +161,10 @@ public sealed class NewMapSpec
     public int Seed { get; set; }
     /// <summary>Description de l'image (carte créée par IA), pour la refaire.</summary>
     public string? Prompt { get; set; }
+    /// <summary>Lieu des éléments de décor (clé de <see cref="MapPlaces.All"/>) ; null = d'après la description (0.3.4).</summary>
+    public string? Place { get; set; }
+    /// <summary>Carte peinte par tronçons : largeur d'un tronçon en pixels (0 = carte d'avant la 0.3.4, -1 = assemblée autrement).</summary>
+    public int SectionPx { get; set; }
     /// <summary>Ambiance animée sur toute la carte (« pluie », « feuilles »…), vide pour aucune.</summary>
     public string? Ambience { get; set; }
     /// <summary>Flammes posées sur l'image (torches, bougies, feux).</summary>
@@ -171,7 +184,7 @@ public sealed class NewMapSpec
     public NewMapSpec Clone() => new()
     {
         Arena = Arena, GameHazards = GameHazards,
-        Seed = Seed, Prompt = Prompt, FinalBoss = FinalBoss, Ambience = Ambience, Lights = Lights.Select(l => l.Clone()).ToList(), AutoLights = AutoLights,
+        Seed = Seed, Prompt = Prompt, Place = Place, SectionPx = SectionPx, FinalBoss = FinalBoss, Ambience = Ambience, Lights = Lights.Select(l => l.Clone()).ToList(), AutoLights = AutoLights,
         Source = Source, WidthPx = WidthPx, HeightPx = HeightPx, FloorBottomPx = FloorBottomPx, FloorTopPx = FloorTopPx,
         Stops = Stops.Select(s => s.Clone()).ToList(),
     };
@@ -223,7 +236,21 @@ public static partial class NewMapBuilder
         ("objects/object_garbage_standart", "🗑️ Sac poubelle"),
         ("objects/object_vase", "🏺 Vase"),
         ("objects/object_barrel_explosion", "💥 Tonneau explosif"),
+        ("objects/object_barrel_red", "🛢️ Tonneau rouge"),
+        ("objects/object_barrel_toxic", "☣️ Tonneau toxique"),
+        ("objects/object_big_crate_bateau", "📦 Caisse de navire"),
+        ("objects/object_water_distrib", "🚰 Fontaine à eau"),
+        ("objects/object_chair", "🪑 Fauteuil rouge"),
+        ("objects/object_bar_chair", "🪑 Tabouret de bar"),
+        ("objects/object_bar_chair_right", "🪑 Tabouret de bar (vers la droite)"),
+        ("objects/object_bar_table", "🍸 Table de bar"),
+        ("objects/object_museum_chair", "🪑 Chaise pliante"),
+        ("objects/object_museum_chair_right", "🪑 Chaise pliante (vers la droite)"),
+        ("objects/object_armor", "🛡️ Armure"),
     };
+
+    /// <summary>Les premiers de la liste vont à peu près partout : seuls tirés au hasard quand le lieu est inconnu.</summary>
+    public const int GenericCrates = 7;
 
     /// <summary>Objets possibles pour un ravitaillement (sans ordre ni poids : voir <see cref="LootWeights"/>).</summary>
     public static IReadOnlyList<string> LootFor(CrateLoot loot, string? item = null) => LootWeights(loot, item).Select(w => w.Item).ToList();
@@ -375,7 +402,7 @@ public static partial class NewMapBuilder
         return new MapStop
         {
             Enemies = enemies, Rhythm = SpawnRhythm.Groups, GroupSize = 3, DelaySeconds = 2, Side = SpawnSide.Both,
-            Crates = Math.Min(2, Math.Max(1, prev.Crates)), CrateKind = prev.CrateKind, Loot = CrateLoot.Mix, Relay = true,
+            Crates = Math.Min(2, Math.Max(1, prev.Crates)), CrateKind = prev.CrateKind, CrateChosen = prev.CrateChosen, Loot = CrateLoot.Mix, Relay = true,
         };
     }
 
@@ -476,6 +503,14 @@ public static partial class NewMapBuilder
         double min = Left + 12.0, max = Right(s) - ArenaWidth - (FinalBossOf(s) != null ? 3.0 : 24.0);
         if (max < min) max = min;
         return min + Math.Clamp(stop.Position, 0, 1) * (max - min);
+    }
+
+    /// <summary>Zone où l'on peut poser des objets : la zone de combat de l'étape, ou tout le sol d'une arène de Survie.</summary>
+    public static (double X0, double Width) Zone(NewMapSpec s, MapStop stop)
+    {
+        if (s.Arena == null) return (StopX(s, stop), ArenaWidth);
+        var w = ArenaWalk(s);
+        return (w.X0, w.X1 - w.X0);
     }
 
     public static void Validate(NewMapSpec s, Func<string, bool> characterExists)
@@ -930,14 +965,16 @@ public static partial class NewMapBuilder
         int n = Math.Clamp(stop.Crates, 0, MaxCrates);
         if (n == 0) return list;
         var loot = DrawLoot(s, Math.Max(0, s.Stops.IndexOf(stop)), stop, n);
-        double x0 = StopX(s, stop) + 3, span = ArenaWidth - 6;
+        // Lance-flammes aux deux bords : les objets se resserrent, sinon ils se posent devant la bouche (vu en jeu, 0.3.4).
+        double side = stop.Event == StopEvent.FlameThrowers ? NozzleInset + 2.8 : 3;
+        double x0 = StopX(s, stop) + side, span = ArenaWidth - 2 * side;
         double yLow = Bottom + s.FloorBottomPx / PxPerUnit + 0.6, yHigh = Bottom + s.FloorTopPx / PxPerUnit - 0.6;
         for (int i = 0; i < n; i++)
         {
             double x = x0 + (n == 1 ? span / 2 : span * i / (n - 1));
             double y = i % 2 == 0 ? yHigh : yLow;
             (x, y) = MapSpot.Pick(stop.CrateSpots, i, s, stop, (x, y));
-            list.Add((x, y, stop.CrateKind, loot.Count == 0 ? null : loot[i]));
+            list.Add((x, y, MapPlaces.CrateFor(s, stop, i), loot.Count == 0 ? null : loot[i]));
         }
         return list;
     }

@@ -256,7 +256,15 @@ public sealed partial class LevelsPage
         card.Children.Add(canvas);
         var visual = Ui.Button("🖱️ Éditeur visuel : placer étapes, objets, pièges et flammes sur la carte", (_, _) =>
         {
-            if (VisualLevelEditor.Open(spec, img, EnemyLabel)) { DrawEditor(); MainWindow.Instance.SetStatus("Placement repris de l'éditeur visuel ✅ (pensez à enregistrer le niveau)"); }
+            var edited = img;
+            if (VisualLevelEditor.Open(spec, ref edited, EnemyLabel))
+            {
+                if (!ReferenceEquals(edited, img))
+                {
+                    _pickedImage = edited;
+                    if (spec.Source == NewMapSpec.SourceDrawn) spec.Source = NewMapSpec.SourceImage;   // sinon le logiciel la redessinerait
+                }
+                DrawEditor(); MainWindow.Instance.SetStatus("Placement repris de l'éditeur visuel ✅ (pensez à enregistrer le niveau)"); }
         });
         AutomationProperties.SetName(visual, "Ouvrir l'éditeur visuel");
         card.Children.Add(Ui.Row(visual));
@@ -278,6 +286,10 @@ public sealed partial class LevelsPage
         var top = FloorSlider("Haut du sol", spec.FloorTopPx, 200, 900, v => spec.FloorTopPx = Math.Max(v, spec.FloorBottomPx + 150), out var topText);
         card.Children.Add(bottomText); card.Children.Add(bottom);
         card.Children.Add(topText); card.Children.Add(top);
+
+        // Lieu : matière des éléments de décor et objets cassables assortis (0.3.4).
+        card.Children.Add(Ui.Text("🧩 Éléments de décor", 13, FontWeights.SemiBold));
+        card.Children.Add(PlaceBox.Row(spec, () => DrawEditor()));
 
         // Animations du jeu : ambiance sur toute la carte et flammes posées sur l'image.
         var amb = new ComboBox { Width = 230 };
@@ -485,9 +497,10 @@ public sealed partial class LevelsPage
             // Objets cassables et ravitaillement.
             var crateKind = new ComboBox { Width = 190 };
             AutomationProperties.SetName(crateKind, $"Objet cassable de l'étape {i + 1}");
+            crateKind.Items.Add(new ComboBoxItem { Content = MapPlaces.Of(spec) is { } pl ? "✨ Selon le lieu (" + pl.Label + ")" : "✨ Selon le lieu", Tag = "" });
             foreach (var k in NewMapBuilder.CrateKinds) crateKind.Items.Add(new ComboBoxItem { Content = k.Label, Tag = k.Path });
-            crateKind.SelectedItem = crateKind.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string)x.Tag == stop.CrateKind) ?? crateKind.Items[0];
-            crateKind.SelectionChanged += (_, _) => { if ((crateKind.SelectedItem as ComboBoxItem)?.Tag is string k) { stop.CrateKind = k; UpdStop(); DrawPreview(); } };
+            crateKind.SelectedItem = crateKind.Items.Cast<ComboBoxItem>().FirstOrDefault(x => stop.CrateChosen && (string)x.Tag == stop.CrateKind) ?? crateKind.Items[0];
+            crateKind.SelectionChanged += (_, _) => { if ((crateKind.SelectedItem as ComboBoxItem)?.Tag is string k) { stop.CrateChosen = k.Length > 0; if (k.Length > 0) stop.CrateKind = k; UpdStop(); DrawPreview(); } };
             var loot = new ComboBox { Width = 170 };
             AutomationProperties.SetName(loot, $"Contenu des objets de l'étape {i + 1}");
             foreach (var l in Loots) loot.Items.Add(new ComboBoxItem { Content = l.Label, Tag = l.Value });

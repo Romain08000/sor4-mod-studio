@@ -71,24 +71,30 @@ public static class MapSupports
         var lights = Effective(s).Where(l => l.Support).ToList();
         var doors = MapEffects.DoorwaysPx(s);
         var gates = MapEffects.GatesPx(s);
-        if (lights.Count == 0 && doors.Count == 0 && gates.Count == 0) return image;
+        var flames = MapEffects.StopFlames(s).Select(f => (f.X, f.Y, f.FacingLeft))
+            .Concat(NewMapBuilder.FlameNozzles(s).Select(f => (f.X, f.Y, f.FacingLeft))).OrderByDescending(f => f.Y).ToList();
+        if (lights.Count == 0 && doors.Count == 0 && gates.Count == 0 && flames.Count == 0) return image;
+        var place = MapPlaces.ForDrawing(s);
+        var wall = doors.Count + gates.Count > 0 ? MapPlaces.Art("mur_" + place.Wall) : null;
         var src = image.Premultiplied ? Unpremultiply(image) : image;
         var c = new Canvas(src.Width, src.Height, (byte[])src.Pixels.Clone());
         // Entrées d'abord : les supports des flammes, posés au bord du sol, restent devant le mur.
         int doorFoot = src.Height - (s.FloorTopPx - (int)Math.Round(MapEffects.DoorBackOffset * NewMapBuilder.PxPerUnit));
-        foreach (int x in doors) Doorway(c, x, doorFoot);
+        foreach (int x in doors) Doorway(c, x, doorFoot, wall!);
         int gateFoot = src.Height - (s.FloorTopPx - (int)Math.Round(MapEffects.GateBackOffset * NewMapBuilder.PxPerUnit));
-        foreach (int x in gates) Cell(c, x, gateFoot, c.Mean(x - 375, gateFoot - 820, 920, 820));
+        foreach (int x in gates) Cell(c, x, gateFoot, wall!);
         foreach (var l in lights)
         {
             double x = l.XPx, y = src.Height - l.YPx; // pied de la flamme, origine en haut
             switch (l.Kind)
             {
                 case "bougie": Candelabra(c, x, y + 22); break; // y = bougie centrale, plus haute
-                case "feu": Barrel(c, x, y); break;
-                default: Sconce(c, x, y); break;
+                case "feu": Lamp(c, MapPlaces.Art("feu_" + place.Fire), x, y, 12, 230, onFloor: true); break;
+                default: Lamp(c, MapPlaces.Art("torche_" + place.Torch), x, y, place.Torch == "fer" ? 88 : 10, 210, onFloor: false, axis: place.Torch == "fer" ? 43 : null); break;
             }
         }
+        foreach (var f in flames) FlameThrower(c, place.Nozzle, (f.X - NewMapBuilder.Left) * NewMapBuilder.PxPerUnit,
+            src.Height - (f.Y - NewMapBuilder.Bottom) * NewMapBuilder.PxPerUnit, f.FacingLeft);
         return new RgbaImage(src.Width, src.Height, c.Px, premultiplied: false);
     }
 
@@ -106,26 +112,32 @@ public static class MapSupports
 
     // ---------- Dessins (style des décors : contour à l'encre, éclairage par la gauche, lueur chaude) ----------
 
-    private static readonly (byte R, byte G, byte B) Ink = (24, 18, 22), Iron = (58, 56, 64), IronLight = (104, 100, 112),
-        Wood = (92, 58, 34), WoodLight = (138, 92, 54), Brass = (150, 112, 46), BrassLight = (214, 172, 88),
-        Wax = (226, 214, 186), Rust = (118, 64, 40), RustLight = (164, 96, 58), Ember = (255, 150, 50);
+    private static readonly (byte R, byte G, byte B) Ink = (24, 18, 22), Brass = (150, 112, 46), BrassLight = (214, 172, 88),
+        Wax = (226, 214, 186), Ember = (255, 150, 50);
 
-    /// <summary>Applique murale : platine, bras, coupe en fer, manche en bois dont le haut porte la flamme.</summary>
-    private static void Sconce(Canvas c, double x, double y)
+    /// <summary>
+    /// Hauteur du jet au-dessus du point où le jeu pose le lance-flammes, mesurée en jeu le 27/12/2026 (425 px pour un point à 373 px
+    /// du bas de la carte). Le feu au sol brûle jusqu'à 43 px sous ce point : le pied du dessin reste entre les deux.
+    /// </summary>
+    public const int JetAbove = 52;
+
+    /// <summary>Lance-flammes du lieu : sa bouche est exactement au départ du feu.</summary>
+    private static void FlameThrower(Canvas c, string nozzle, double x, double y, bool facingLeft)
     {
-        const double k = 1.35; // à l'échelle des personnages (environ 350 px de haut)
-        double X(double d) => x + d * k;
-        double Y(double d) => y + d * k;
-        c.Glow(x, Y(-30), 210, Ember, 0.34);
-        c.Shadow(Box(X(-15) + 7, Y(20) + 6, 30 * k, 104 * k, 8 * k), 0.30);    // ombre portée sur le mur
-        c.Shape(Box(X(-15), Y(20), 30 * k, 104 * k, 8 * k), Iron, IronLight);    // platine fixée au mur, derrière la coupe
-        c.Shape(Ellipse(x, Y(30), 3.5 * k, 3.5 * k), IronLight, IronLight, ink: false);
-        c.Shape(Ellipse(x, Y(112), 3.5 * k, 3.5 * k), IronLight, IronLight, ink: false);
-        c.Shape(Box(X(-5), Y(60), 10 * k, 36 * k, 3 * k), Iron, IronLight);      // bras
-        c.Shape(Box(X(-7), Y(-4), 14 * k, 70 * k, 3 * k), Wood, WoodLight);      // manche de la torche (dans la coupe)
-        c.Shape(Box(X(-9), Y(-6), 18 * k, 12 * k, 4 * k), (60, 40, 30), (90, 62, 44)); // tête enroulée (noircie)
-        c.Shape(Bowl(x, Y(46), 26 * k, 26 * k), Iron, IronLight);                // coupe
-        c.Shape(Box(X(-28), Y(42), 56 * k, 8 * k, 3 * k), Iron, IronLight);      // rebord
+        var art = MapPlaces.Art("buse_" + nozzle);
+        var (mx, my) = MapPlaces.Mouths[nozzle];
+        double top = y - JetAbove - my, left = facingLeft ? x - (art.Width - mx) : x - mx;
+        c.Shadow(Ellipse(left + art.Width / 2.0 + 8, top + art.Height - 5, art.Width * 0.5, 11), 0.4);
+        c.Stamp(art, (int)Math.Round(left), (int)Math.Round(top), facingLeft);
+    }
+
+    /// <summary>Support d'une flamme (brasero posé au sol, applique au mur) : la flamme part à <paramref name="rim"/> pixels sous le haut du dessin.</summary>
+    private static void Lamp(Canvas c, RgbaImage art, double x, double y, int rim, double glow, bool onFloor, int? axis = null)
+    {
+        double left = x - (axis ?? art.Width / 2.0), top = y - rim;   // axis : milieu de la coupelle quand la platine est sur le côté
+        c.Glow(x, y - 35, glow, Ember, 0.34);
+        if (onFloor) c.Shadow(Ellipse(x + 14, top + art.Height - 4, art.Width * 0.5, 12), 0.4);
+        c.Stamp(art, (int)Math.Round(left), (int)Math.Round(top), false);
     }
 
     /// <summary>Chandelier en laiton à trois branches posé au sol, bougies blanches.</summary>
@@ -149,39 +161,21 @@ public static class MapSupports
         c.Shape(Box(x - 6, y - 22, 12, 42, 3), Wax, (250, 244, 228));      // bougie centrale (plus haute)
     }
 
-    /// <summary>Brasero : tonneau métallique rouillé, cerclé, braises au bord.</summary>
-    private static void Barrel(Canvas c, double x, double y)
-    {
-        c.Glow(x, y - 40, 230, Ember, 0.34);
-        c.Shadow(Ellipse(x + 22, y + 128, 70, 13), 0.4);                   // ombre au sol
-        c.Shape(Box(x - 52, y + 2, 104, 128, 14), Rust, RustLight);        // fût
-        foreach (double hy in new[] { 22.0, 64.0, 106.0 })
-            c.Shape(Box(x - 55, y + hy, 110, 9, 4), Iron, IronLight);      // cerclages
-        c.Shape(Ellipse(x, y + 4, 52, 10), (40, 22, 18), (70, 40, 30));    // ouverture
-        c.Shape(Ellipse(x, y + 4, 40, 6), Ember, (255, 214, 120), ink: false); // braises
-    }
-
-    private static readonly (byte R, byte G, byte B) Wall = (66, 64, 74), WallLight = (132, 128, 138), Brick = (104, 52, 42), BrickLight = (156, 84, 62),
+    private static readonly (byte R, byte G, byte B) Wall = (66, 64, 74), WallLight = (132, 128, 138),
         Frame = (48, 44, 50), FrameLight = (96, 90, 98), Dark = (10, 9, 12), DarkLight = (34, 30, 38);
 
     /// <summary>
-    /// Entrée de service pour la porte défoncée : pan de mur en briques avec corniche, encadrement et ouverture sombre,
+    /// Entrée de service pour la porte défoncée : pan de mur du lieu avec corniche, encadrement et ouverture sombre,
     /// applique allumée au-dessus. La porte du jeu (vue de biais, gonds à gauche, ouverte vers le joueur) a été mesurée en jeu :
     /// gond à 42 px à gauche de son point d'ancrage, de 87 à 561 px au-dessus de lui (mesures en jeu, chantier, 0.2.1) ; l'ouverture part donc de là vers la droite.
     /// <paramref name="x"/>, <paramref name="foot"/> : point d'ancrage de la porte dans l'image (origine en haut).
     /// </summary>
-    private static void Doorway(Canvas c, double x, double foot)
+    private static void Doorway(Canvas c, double x, double foot, RgbaImage wall)
     {
         double hinge = x - 42, sill = foot - 87, openW = 240, openH = 480, top = sill - openH;
         double wl = hinge - 190, wr = hinge + openW + 190, wt = top - 230;
         c.Shadow(Box(wl + 14, sill - 6, wr - wl, 26, 10), 0.35);                         // ombre au pied du mur
-        c.Shape(Box(wl, wt, wr - wl, sill - wt, 4), Brick, BrickLight);                   // pan de mur
-        for (double by = wt + 46; by < sill - 30; by += 46)                               // joints des briques (encre légère)
-        {
-            c.Shade(Box(wl + 6, by, wr - wl - 12, 3, 1), 0.45);
-            double off = ((int)((by - wt) / 46) % 2) * 45;
-            for (double bx = wl + 20 + off; bx < wr - 20; bx += 90) c.Shade(Box(bx, by - 43, 3, 43, 1), 0.35);
-        }
+        c.Wall(wall, wl, wt, wr - wl, sill - wt);                                          // pan de mur du lieu
         c.Shape(Box(wl - 24, wt - 34, wr - wl + 48, 40, 4), Wall, WallLight);              // corniche
         c.Shape(Box(wl - 10, sill - 34, wr - wl + 20, 34, 3), Wall, WallLight);            // soubassement
         c.Shape(Box(hinge - 26, top - 30, openW + 52, openH + 30, 3), Frame, FrameLight);  // encadrement
@@ -196,29 +190,19 @@ public static class MapSupports
     private static readonly (byte R, byte G, byte B) Inside = (16, 18, 24), InsideLight = (46, 50, 60);
 
     /// <summary>
-    /// Cellule pour la grille qui s'ouvre : mur en parpaings, encadrement d'acier, intérieur sombre avec un sol et un néon.
+    /// Cellule pour la grille qui s'ouvre : mur du lieu, encadrement d'acier, intérieur sombre avec un sol et un néon.
     /// La grille du jeu (526 × 556 px, vue de face) a son point d'ancrage 72 px à gauche de son centre et à son pied
     /// (pivot du sprite 0,72 ; 2,745 unités, confirmé en jeu sur le chantier, 0.2.2) : le sprite va de x − 191 à x + 335, la grille fermée de x − 191 à x + 172.
     /// </summary>
-    private static void Cell(Canvas c, double x, double foot, (double R, double G, double B) scene)
+    private static void Cell(Canvas c, double x, double foot, RgbaImage wall)
     {
-        // Parpaings teintés par le décor environnant (moyenne assombrie), pour ne pas trancher sur une scène sombre ou colorée.
-        static byte Mix(double grey, double sc, double k) => (byte)Math.Clamp(grey * (1 - k) + sc * k, 0, 255);
-        var Block = (Mix(70, scene.R * 0.8, 0.45), Mix(74, scene.G * 0.8, 0.45), Mix(84, scene.B * 0.8, 0.45));
-        var BlockLight = (Mix(120, scene.R * 1.1, 0.45), Mix(126, scene.G * 1.1, 0.45), Mix(138, scene.B * 1.1, 0.45));
         // Ouverture à la largeur de la grille FERMÉE (barreaux de x − 191 à x + 172, mesurés en jeu le 26/12/2026) : le sprite
         // fait 526 px car il comprend la place où la grille coulisse ; une ouverture de 554 px laissait un vide à droite
         // des barreaux (« mur mal fermé »).
         double ol = x - 205, or = x + 186, top = foot - 575, sill = foot + 4;
         double wl = ol - 170, wr = or + 170, wt = top - 210;
         c.Shadow(Box(wl + 14, sill - 6, wr - wl, 26, 10), 0.35);
-        c.Shape(Box(wl, wt, wr - wl, sill - wt, 4), Block, BlockLight);                   // mur
-        for (double by = wt + 60; by < sill - 30; by += 60)                               // joints des parpaings
-        {
-            c.Shade(Box(wl + 6, by, wr - wl - 12, 3, 1), 0.4);
-            double off = ((int)((by - wt) / 60) % 2) * 80;
-            for (double bx = wl + 30 + off; bx < wr - 20; bx += 160) c.Shade(Box(bx, by - 57, 3, 57, 1), 0.3);
-        }
+        c.Wall(wall, wl, wt, wr - wl, sill - wt);                                          // mur du lieu
         c.Shape(Box(wl - 20, wt - 30, wr - wl + 40, 36, 4), Wall, WallLight);              // chaperon
         c.Shape(Box(ol - 30, top - 30, or - ol + 60, sill - top + 30, 3), Frame, FrameLight); // encadrement d'acier
         c.Shape(Box(ol, top, or - ol, sill - top, 2), Inside, InsideLight, ink: false);   // intérieur de la cellule
@@ -274,6 +258,35 @@ public static class MapSupports
                 if (t < 0.35 && (x + y) % 6 == 0) t = Math.Max(0, t - 0.45);
                 return (Clip(dark.R + (light.R - dark.R) * t + grain), Clip(dark.G + (light.G - dark.G) * t + grain), Clip(dark.B + (light.B - dark.B) * t + grain));
             });
+        }
+
+        /// <summary>Pose un dessin détouré (retourné si besoin).</summary>
+        public void Stamp(RgbaImage art, int left, int top, bool flip)
+        {
+            for (int y = Math.Max(0, -top); y < art.Height && top + y < h; y++)
+                for (int x = Math.Max(0, -left); x < art.Width && left + x < w; x++)
+                {
+                    int i = (y * art.Width + (flip ? art.Width - 1 - x : x)) * 4;
+                    if (art.Pixels[i + 3] > 0) Blend(left + x, top + y, art.Pixels[i], art.Pixels[i + 1], art.Pixels[i + 2], art.Pixels[i + 3] / 255.0);
+                }
+        }
+
+        /// <summary>Pan de mur : matière du lieu, bordée à l'encre, à la lumière du décor qu'elle recouvre.</summary>
+        public void Wall(RgbaImage tex, double x, double y, double ww, double hh)
+        {
+            var m = Mean(x - 200, y, ww + 400, hh);
+            double tr = 0, tg = 0, tb = 0; int n = 0;
+            for (int i = 0; i + 3 < tex.Pixels.Length; i += 4 * 97) { tr += tex.Pixels[i]; tg += tex.Pixels[i + 1]; tb += tex.Pixels[i + 2]; n++; }
+            // À mi-chemin entre la matière d'origine et la teinte de la scène : le mur garde sa matière sans trancher.
+            double K(double scene, double t) => Math.Clamp(Math.Sqrt((scene + 12) / (t / n + 12)), 0.45, 1.5);
+            double kr = K(m.R, tr), kg = K(m.G, tg), kb = K(m.B, tb);
+            Fill(Box(x, y, ww, hh, 4), Outline, (_, _, _, _) => Ink);
+            Fill(Box(x, y, ww, hh, 4), 0, (_, _, px, py) =>
+            {
+                int i = (Mirror(py - (int)y, tex.Height) * tex.Width + Mirror(px - (int)x, tex.Width)) * 4;
+                return (Clip(tex.Pixels[i] * kr), Clip(tex.Pixels[i + 1] * kg), Clip(tex.Pixels[i + 2] * kb));
+            });
+            static int Mirror(int v, int size) { v = Math.Abs(v) % (2 * size); return v < size ? v : 2 * size - 1 - v; }
         }
 
         /// <summary>Couleur moyenne d'une zone (bornée à l'image).</summary>

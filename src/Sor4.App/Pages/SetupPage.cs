@@ -60,7 +60,7 @@ public sealed class SetupPage : UserControl, IRefreshable
     {
         _root.Children.Clear();
         _root.Children.Add(Ui.Title("Configuration initiale 🚀"));
-        _root.Children.Add(Ui.Muted("À faire une seule fois, dans l'ordre. Les étapes 3 et 4 sont facultatives : sans IA, le logiciel crée tout seul les niveaux et dessine les cartes."));
+        _root.Children.Add(Ui.Muted("À faire une seule fois, dans l'ordre. Les étapes 3, 4 et 5 sont facultatives : sans IA, le logiciel crée tout seul les niveaux et dessine les cartes."));
 
         // 1) Le jeu
         var game = Services.Game;
@@ -86,8 +86,16 @@ public sealed class SetupPage : UserControl, IRefreshable
         // 4) IA locale des images (Unsloth)
         _root.Children.Add(ImageAiStep(studio));
 
-        // 5) Dossier des niveaux
-        _root.Children.Add(Step("5", "📁 Dossier des niveaux", true, studio.LevelsFolder,
+        // 5) Cloudflare : à la place des deux précédentes, ou en renfort
+        var ai = studio.State.Ai;
+        bool cfUsed = ai.CloudflareImages != AiSettings.UseNever || ai.CloudflareTexts != AiSettings.UseNever;
+        bool cfReady = AiKeyStore.Client().CloudflareReady;
+        _root.Children.Add(Step("5", "🆓 Cloudflare (images et textes, gratuit)", cfUsed ? cfReady : null,
+            !cfUsed ? "Facultatif : utile sans carte graphique, ou pour soulager votre PC" : cfReady ? "Prêt pour les demandes choisies ci-dessous" : "Il manque l'identifiant du compte ou le jeton",
+            CloudflareBox.Build(Refresh)));
+
+        // 6) Dossier des niveaux
+        _root.Children.Add(Step("6", "📁 Dossier des niveaux", true, studio.LevelsFolder,
             Ui.Muted("Chaque niveau y a son sous-dossier (images et réglages). Vous pouvez le déplacer, par exemple sur un autre disque."),
             Ui.Row(Ui.Button("📂 Ouvrir", (_, _) => { System.IO.Directory.CreateDirectory(studio.LevelsFolder); LevelsPage.OpenFolder(studio.LevelsFolder); }),
                    Ui.Button("🎛️ Changer dans Réglages", (_, _) => { Ui.SelectTab("reglages", 3); MainWindow.Instance.Navigate("reglages"); }))));

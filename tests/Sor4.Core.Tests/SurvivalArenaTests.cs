@@ -162,15 +162,8 @@ public class SurvivalArenaTests
                     links.Add($"{z.Lane}{z.FacingLeft}");
                 }
         Assert.NotEmpty(links);
-        // Chaque lien mène à une buse animée du jeu posée dans le décor neuf, au bord du couloir.
-        var (objects, deps) = MapEffects.DecorObjects(bf, spec);
-        var bases = objects.Where(o => o.GetMessage(11)?.GetMessage(1)?.Get(1)?.String == NewMapBuilder.FlameThrowerBase).ToList();
-        Assert.Equal(6, bases.Count);
-        Assert.All(bases, b => Assert.Null(b.GetMessage(11)!.Get(20)));   // simple décor
-        foreach (var z in nozzles)
-            Assert.Contains(bases, b => Math.Abs(b.GetMessage(11)!.GetMessage(2)!.Get(1)!.Varint switch { var v => unchecked((long)v) } / 100.0
-                - (z.X + (z.FacingLeft ? 1 : -1) * NewMapBuilder.NozzleToFire)) < 0.02);
-        Assert.Contains(deps, d => d.Name == NewMapBuilder.FlameThrowerBase);
+        // La buse du jeu n'est plus posée : le lance-flammes du lieu est peint dans la carte (MapPlacesTests).
+        Assert.DoesNotContain(MapEffects.DecorObjects(bf, spec).Deps, d => d.Name.Contains("flamethrower"));
         Assert.Empty(NewMapBuilder.FlameNozzles(NewMapBuilder.NewArena("survival_factory_1")));
     }
 

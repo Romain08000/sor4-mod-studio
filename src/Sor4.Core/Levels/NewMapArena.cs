@@ -293,8 +293,8 @@ public static partial class NewMapBuilder
         return list;
     }
 
-    /// <summary>Écart entre le bord du sol et le point d'où part le feu (la buse du jeu est <see cref="NozzleToFire"/> plus au bord).</summary>
-    public const double NozzleInset = 1.35;
+    /// <summary>Écart entre le bord du sol et le point d'où part le feu : le lance-flammes peint (250 px au plus) tient dans l'écran.</summary>
+    public const double NozzleInset = 2.4;
 
     /// <summary>Nom du lien entre un lance-flammes et sa buse animée, comme dans le jeu (« flame_thrower_left_front »).</summary>
     public static string NozzleLink(bool facingLeft, int lane) =>

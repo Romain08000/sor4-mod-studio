@@ -11,7 +11,23 @@ namespace Sor4.App;
 
 public partial class App : Application
 {
-    public App() => Fit.Register();
+    /// <summary>
+    /// Mode capture : dessiner même quand la session Windows n'est pas affichée à l'écran (autre utilisateur sur le PC).
+    /// À poser avant que WPF ne démarre, d'où l'initialiseur de module.
+    /// </summary>
+    [System.Runtime.CompilerServices.ModuleInitializer]
+    internal static void DrawWithoutDisplay()
+    {
+        if (Environment.GetEnvironmentVariable("SOR4MS_SHOTS") is { Length: > 0 })
+            AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable", true);
+    }
+
+    public App()
+    {
+        // Mode capture : dessin par le processeur, sinon les images sont vides quand la session Windows n'est pas affichée à l'écran.
+        if (Sor4.App.MainWindow.ShotDir != null) System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+        Fit.Register();
+    }
 
     private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {

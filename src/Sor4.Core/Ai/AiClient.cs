@@ -6,6 +6,12 @@ using System.Text.Json.Nodes;
 namespace Sor4.Core.Ai;
 
 /// <summary>
+/// Longueur d'une demande à l'IA. Longue : une carte de niveau, une histoire, une série d'arènes. Courte : une arène, une retouche,
+/// un décor à regarder. Plusieurs cartes à la suite comptent comme une demande longue.
+/// </summary>
+public enum AiJob { Long, Short }
+
+/// <summary>
 /// Réglages de l'intelligence artificielle (gardés dans l'état de l'appli). Les clés n'y sont jamais :
 /// l'appli les range à part, chiffrées pour l'utilisateur Windows.
 /// </summary>
@@ -13,7 +19,7 @@ public sealed class AiSettings
 {
     public const string None = "aucune", OpenAi = "openai", Anthropic = "anthropic", Local = "locale", Groq = "groq", Gemini = "gemini", Cloudflare = "cloudflare";
 
-    /// <summary>Qui dessine les cartes : aucune, openai, locale ou cloudflare.</summary>
+    /// <summary>Qui dessine d'habitude les cartes : aucune, openai ou locale. « cloudflare » vient de <see cref="For"/>.</summary>
     public string ImageProvider { get; set; } = None;
     /// <summary>Qui imagine les niveaux (noms, décors, ennemis) : aucune (le logiciel seul), anthropic, openai ou locale.</summary>
     public string TextProvider { get; set; } = None;
@@ -31,9 +37,33 @@ public sealed class AiSettings
     /// <summary>1 = ancienne taille par défaut (1 792 x 768) passée à 2 048 x 880, le plus grand format que l'IA locale peint d'un coup.</summary>
     public int SizeRevision { get; set; }
 
-    /// <summary>Met à jour les réglages écrits par une version précédente (taille par défaut agrandie).</summary>
+    /// <summary>
+    /// Demandes confiées à Cloudflare (0.3.4), pour les images et pour le texte : « jamais », « longues », « courtes » ou « toutes ».
+    /// Les autres restent à l'IA habituelle (<see cref="ImageProvider"/>, <see cref="TextProvider"/>), par exemple le modèle local.
+    /// </summary>
+    public string CloudflareImages { get; set; } = UseNever;
+    public string CloudflareTexts { get; set; } = UseNever;
+    public const string UseNever = "jamais", UseLong = "longues", UseShort = "courtes", UseAll = "toutes";
+
+    public static bool Uses(string? use, AiJob job) => use == UseAll || use == (job == AiJob.Long ? UseLong : UseShort);
+
+    /// <summary>Réglages à appliquer à une demande : Cloudflare prend la place de l'IA habituelle quand elle lui est confiée.</summary>
+    public AiSettings For(AiJob job)
+    {
+        var s = Clone();
+        if (Uses(CloudflareImages, job)) s.ImageProvider = Cloudflare;
+        if (Uses(CloudflareTexts, job)) s.TextProvider = Cloudflare;
+        return s;
+    }
+
+    /// <summary>Met à jour les réglages écrits par une version précédente (Cloudflare choisi comme IA unique en 0.3.3, taille par défaut agrandie).</summary>
     public void Upgrade()
     {
+        if (ImageProvider == Cloudflare)
+        {
+            CloudflareImages = UseAll;
+            ImageProvider = LocalUrl.Length > 0 ? Local : None;
+        }
         if (SizeRevision >= 1) return;
         if (LocalWidth == 1792 && LocalHeight == 768) { LocalWidth = 2048; LocalHeight = 880; }
         SizeRevision = 1;
@@ -45,6 +75,9 @@ public sealed class AiSettings
     public string CloudflareAccount { get; set; } = "";
     public string CloudflareImageModel { get; set; } = CloudflareKlein4B;
     public const string CloudflareKlein4B = "@cf/black-forest-labs/flux-2-klein-4b";
+    /// <summary>Modèle de texte chez Cloudflare : il regarde aussi les images.</summary>
+    public string CloudflareTextModel { get; set; } = CloudflareGemma;
+    public const string CloudflareGemma = "@cf/google/gemma-4-26b-a4b-it";
     public string OpenAiImageModel { get; set; } = "gpt-image-1";
     public string OpenAiTextModel { get; set; } = "gpt-4.1-mini";
     public string AnthropicModel { get; set; } = "claude-sonnet-4-5";
@@ -137,9 +170,12 @@ public sealed class AiClient
     {
         AiSettings.OpenAi => !string.IsNullOrWhiteSpace(_keys.OpenAi),
         AiSettings.Local => LocalBase() != null,
-        AiSettings.Cloudflare => !string.IsNullOrWhiteSpace(_keys.Cloudflare) && CloudflareAccountOk(_s.CloudflareAccount),
+        AiSettings.Cloudflare => CloudflareReady,
         _ => false,
     };
+
+    /// <summary>Compte et jeton Cloudflare renseignés.</summary>
+    public bool CloudflareReady => !string.IsNullOrWhiteSpace(_keys.Cloudflare) && CloudflareAccountOk(_s.CloudflareAccount);
 
     /// <summary>Identifiant de compte Cloudflare : 32 caractères hexadécimaux.</summary>
     public static bool CloudflareAccountOk(string? id) => id != null && System.Text.RegularExpressions.Regex.IsMatch(id.Trim(), "^[0-9a-fA-F]{32}$");
@@ -160,6 +196,7 @@ public sealed class AiClient
         AiSettings.Local => LocalBase() != null,
         AiSettings.Groq => !string.IsNullOrWhiteSpace(_keys.Groq),
         AiSettings.Gemini => !string.IsNullOrWhiteSpace(_keys.Gemini),
+        AiSettings.Cloudflare => CloudflareReady,
         _ => false,
     };
 
@@ -632,7 +669,7 @@ public sealed class AiClient
         string low = detail.ToLowerInvariant();
         if (low.Contains("4006") || low.Contains("daily free allocation") || low.Contains("neurons"))
             return "Cloudflare : la part gratuite du jour (10 000 neurones) est épuisée. Elle revient chaque jour à 1 h du matin (2 h en été, heure de Paris). " +
-                   "Les cartes déjà finies sont gardées ; relancez celle-ci demain.";
+                   "Ce qui est déjà fini est gardé. Relancez demain, ou confiez cette demande à votre IA habituelle (Réglages ➜ 🤖 ➜ Cloudflare).";
         return status switch
         {
             401 or 403 => $"Cloudflare a refusé le jeton ({status}) : vérifiez qu'il a les droits « Workers AI » (modèle « Workers AI » à la création du jeton). Détail : {detail}",
@@ -677,7 +714,7 @@ public sealed class AiClient
             var json = await PostAsync(AnthropicBase + "/v1/messages", body, _keys.Anthropic, "Claude (Anthropic)", bearer: false, ct);
             text = string.Concat(json["content"]?.AsArray().Select(c => c?["type"]?.GetValue<string>() == "text" ? c["text"]?.GetValue<string>() : null) ?? Array.Empty<string>());
         }
-        else if (_s.TextProvider is AiSettings.OpenAi or AiSettings.Local or AiSettings.Groq or AiSettings.Gemini)
+        else if (_s.TextProvider is AiSettings.OpenAi or AiSettings.Local or AiSettings.Groq or AiSettings.Gemini or AiSettings.Cloudflare)
         {
             bool local = _s.TextProvider == AiSettings.Local;
             var (url, model, key, who) = _s.TextProvider switch
@@ -686,6 +723,7 @@ public sealed class AiClient
                                      string.IsNullOrWhiteSpace(_s.LocalTextModel) ? "local" : _s.LocalTextModel, _keys.Local, "l'IA locale"),
                 AiSettings.Groq => (GroqBase + "/v1/chat/completions", OrDefault(_s.GroqModel, "openai/gpt-oss-120b"), _keys.Groq, "Groq"),
                 AiSettings.Gemini => (GeminiBase + "/chat/completions", OrDefault(_s.GeminiModel, "gemini-2.5-flash"), _keys.Gemini, "Gemini (Google)"),
+                AiSettings.Cloudflare => (CloudflareChatUrl(), OrDefault(_s.CloudflareTextModel, AiSettings.CloudflareGemma), _keys.Cloudflare, CloudflareName),
                 _ => (OpenAiBase + "/v1/chat/completions", _s.OpenAiTextModel, _keys.OpenAi, "OpenAI"),
             };
             var body = new JsonObject
@@ -693,7 +731,9 @@ public sealed class AiClient
                 ["model"] = model,
                 ["messages"] = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = system }, new JsonObject { ["role"] = "user", ["content"] = prompt }),
             };
-            if (!local) body["response_format"] = new JsonObject { ["type"] = "json_object" };
+            // Cloudflare : réponse coupée très tôt si on ne fixe pas de longueur ; le format JSON n'est pas proposé pour ce modèle.
+            if (_s.TextProvider == AiSettings.Cloudflare) body["max_completion_tokens"] = 16000;
+            else if (!local) body["response_format"] = new JsonObject { ["type"] = "json_object" };
             var json = await PostAsync(url, body, key, who, bearer: true, ct);
             text = json["choices"]?.AsArray().FirstOrDefault()?["message"]?["content"]?.GetValue<string>() ?? "";
         }
@@ -702,7 +742,12 @@ public sealed class AiClient
     }
 
     /// <summary>L'IA de conception réglée peut-elle regarder une image ? (Groq : modèle texte seulement.)</summary>
-    public bool CanSee => _s.TextProvider is AiSettings.Anthropic or AiSettings.OpenAi or AiSettings.Gemini or AiSettings.Local;
+    public bool CanSee => _s.TextProvider is AiSettings.Anthropic or AiSettings.OpenAi or AiSettings.Gemini or AiSettings.Local
+        || (_s.TextProvider == AiSettings.Cloudflare && CloudflareReady);
+
+    private const string CloudflareName = "Cloudflare";
+    private string CloudflareChatUrl() => CloudflareReady ? CloudflareBase + _s.CloudflareAccount.Trim() + "/ai/v1/chat/completions"
+        : throw new AiException("Cloudflare : il manque l'identifiant du compte ou le jeton (Réglages ➜ 🤖 Intelligence artificielle).");
 
     /// <summary>
     /// Montre une image (PNG) à l'IA de conception et demande une réponse JSON (objet). Une IA qui ne voit pas
@@ -728,13 +773,14 @@ public sealed class AiClient
             var json = await PostAsync(AnthropicBase + "/v1/messages", body, _keys.Anthropic, "Claude (Anthropic)", bearer: false, ct);
             text = string.Concat(json["content"]?.AsArray().Select(c => c?["type"]?.GetValue<string>() == "text" ? c["text"]?.GetValue<string>() : null) ?? Array.Empty<string>());
         }
-        else if (_s.TextProvider is AiSettings.OpenAi or AiSettings.Local or AiSettings.Gemini)
+        else if (_s.TextProvider is AiSettings.OpenAi or AiSettings.Local or AiSettings.Gemini or AiSettings.Cloudflare)
         {
             var (url, model, key, who) = _s.TextProvider switch
             {
                 AiSettings.Local => ((LocalBase() ?? throw new AiException("Adresse de l'IA locale invalide.")) + "/v1/chat/completions",
                                      string.IsNullOrWhiteSpace(_s.LocalTextModel) ? "local" : _s.LocalTextModel, _keys.Local, "l'IA locale"),
                 AiSettings.Gemini => (GeminiBase + "/chat/completions", OrDefault(_s.GeminiModel, "gemini-2.5-flash"), _keys.Gemini, "Gemini (Google)"),
+                AiSettings.Cloudflare => (CloudflareChatUrl(), OrDefault(_s.CloudflareTextModel, AiSettings.CloudflareGemma), _keys.Cloudflare, CloudflareName),
                 _ => (OpenAiBase + "/v1/chat/completions", _s.OpenAiTextModel, _keys.OpenAi, "OpenAI"),
             };
             var body = new JsonObject
@@ -750,6 +796,7 @@ public sealed class AiClient
                             new JsonObject { ["type"] = "image_url", ["image_url"] = new JsonObject { ["url"] = "data:image/png;base64," + b64 } }),
                     }),
             };
+            if (_s.TextProvider == AiSettings.Cloudflare) body["max_completion_tokens"] = 4000;
             var json = await PostAsync(url, body, key, who, bearer: true, ct);
             text = json["choices"]?.AsArray().FirstOrDefault()?["message"]?["content"]?.GetValue<string>() ?? "";
         }
@@ -802,6 +849,7 @@ public sealed class AiClient
             string txt = await res.Content.ReadAsStringAsync(ct);
             if (!res.IsSuccessStatusCode)
             {
+                if (who == CloudflareName) throw new AiException(CloudflareError((int)res.StatusCode, txt));
                 string detail = txt;
                 try
                 {

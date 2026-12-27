@@ -119,7 +119,7 @@ public sealed partial class SurvivalPage
         if (open.Count == 0) { MainWindow.ShowWarning(ArenaBiomes().Count == 0 ? "Lieux de la Survie introuvables dans le jeu 😕 Vérifiez le dossier du jeu dans l'Accueil." : "Tous les lieux sont complets 🔒 (" + SurvivalConfig.MaxArenasPerBiome + " arènes par lieu, celles du jeu comprises)."); return; }
         var spec = NewMapBuilder.RandomArena(open[Random.Shared.Next(open.Count)].Key, Random.Shared);
         var lv = new CustomLevel { Name = NewArenaName(NewMapBuilder.ArenaName(spec.Prompt!)), Map = spec };
-        if (!AiKeyStore.Client().CanDraw) { StartArena(lv); MainWindow.Instance.SetStatus("🎲 Arène tirée au hasard : choisissez son image (aucune IA d'images n'est réglée)."); return; }
+        if (!AiKeyStore.Client(Sor4.Core.Ai.AiJob.Short).CanDraw) { StartArena(lv); MainWindow.Instance.SetStatus("🎲 Arène tirée au hasard : choisissez son image (aucune IA d'images n'est réglée)."); return; }
         RgbaImage? made = null;
         bool ok = await MainWindow.Instance.RunBusy($"🎲 {BiomeLabel(spec.Arena)} : création de l'image…",
             async p => made = await AiMaps.DrawAsync(ArenaAiPrompt(spec), NewMapBuilder.ArenaDefaultWidthPx, p, BiomeLabel(spec.Arena), arena: true), "🎲");
@@ -132,7 +132,7 @@ public sealed partial class SurvivalPage
         var studio = Services.Studio!;
         var open = OpenBiomes();
         if (ArenaBiomes().Count == 0) { MainWindow.ShowWarning("Lieux de la Survie introuvables dans le jeu 😕 Vérifiez le dossier du jeu dans l'Accueil."); return; }
-        if (!AiKeyStore.Client().CanDraw) { MainWindow.ShowWarning("Aucune IA d'images n'est prête : réglez-la dans Réglages ➜ 🤖 Intelligence artificielle."); return; }
+        if (!AiKeyStore.Client(Sor4.Core.Ai.AiJob.Long).CanDraw) { MainWindow.ShowWarning("Aucune IA d'images n'est prête : réglez-la dans Réglages ➜ 🤖 Intelligence artificielle."); return; }
         if (open.Count == 0) { MainWindow.ShowWarning("Tous les lieux sont complets 🔒"); return; }
         if (!MainWindow.Confirm($"Créer {open.Count} arène(s) au hasard, une par lieu ({string.Join(", ", open.Select(b => b.Label))}) ?\n\n" +
                                 $"L'IA peint chaque image : comptez environ une demi-minute par arène avec une IA rapide, davantage avec une IA locale.")) return;
@@ -148,7 +148,7 @@ public sealed partial class SurvivalPage
                 try
                 {
                     var spec = NewMapBuilder.RandomArena(b.Key, Random.Shared);
-                    var img = await AiMaps.DrawAsync(ArenaAiPrompt(spec), NewMapBuilder.ArenaDefaultWidthPx, null, $"{b.Label} ({i + 1}/{open.Count})", arena: true);
+                    var img = await AiMaps.DrawAsync(ArenaAiPrompt(spec), NewMapBuilder.ArenaDefaultWidthPx, null, $"{b.Label} ({i + 1}/{open.Count})", arena: true, job: Sor4.Core.Ai.AiJob.Long);
                     var fit = FitArenaImage(spec, img, NewMapSpec.SourceAi);
                     NewMapBuilder.ValidateArena(spec);
                     var lv = new CustomLevel { Name = NewArenaName(NewMapBuilder.ArenaName(spec.Prompt!)), Map = spec };
@@ -302,7 +302,7 @@ public sealed partial class SurvivalPage
             if (others.Count == 0) return;
             string next = others[Random.Shared.Next(others.Count)];
             if (spec.Source != NewMapSpec.SourceAi || _arenaImage == null) { SetScene(next); return; }
-            if (!AiKeyStore.Client().CanDraw)
+            if (!AiKeyStore.Client(Sor4.Core.Ai.AiJob.Short).CanDraw)
             {
                 MainWindow.ShowWarning("L'image actuelle a été peinte pour l'autre scène, et aucune IA d'images n'est prête pour en peindre une nouvelle 😕\n\nRéglez-la dans Réglages ➜ 🤖 Intelligence artificielle.");
                 return;
@@ -392,6 +392,9 @@ public sealed partial class SurvivalPage
         amb.SelectedItem = amb.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == (spec.Ambience ?? "")) ?? amb.Items[0];
         amb.SelectionChanged += (_, _) => { if ((amb.SelectedItem as ComboBoxItem)?.Tag is string k) spec.Ambience = k.Length == 0 ? null : k; };
         panel.Children.Add(Ui.Text("🌧️ Ambiance", 13, FontWeights.SemiBold)); panel.Children.Add(amb);
+
+        // Lieu : matière des éléments de décor (0.3.4).
+        panel.Children.Add(Ui.Text("🧩 Éléments de décor", 13, FontWeights.SemiBold)); panel.Children.Add(PlaceBox.Row(spec, () => { }));
 
         // Pièges
         var trap = new ComboBox { Name = "PiegeArene", Width = 300, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 4) };

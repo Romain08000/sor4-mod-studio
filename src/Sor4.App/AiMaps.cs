@@ -7,11 +7,15 @@ namespace Sor4.App;
 /// <summary>Création de l'image d'une carte neuve par l'IA d'images (plusieurs images assemblées en une longue rue).</summary>
 public static class AiMaps
 {
+    /// <summary>Largeur des tronçons de la dernière carte peinte, à garder dans son niveau (-1 : assemblée autrement).</summary>
+    public static int LastSectionPx { get; private set; } = -1;
+
     /// <summary>Crée l'image d'une carte de <paramref name="width"/> pixels (1 400 de haut) à partir d'une description.</summary>
     /// <param name="arena">Arène de Survie : largeur d'un écran, une seule image (pas de raccord), réglage « images par carte » ignoré.</param>
-    public static async Task<RgbaImage> DrawAsync(string scene, int width, IProgress<double>? progress, string? title = null, bool arena = false)
+    /// <param name="job">Longueur de la demande ; par défaut : courte pour une arène, longue pour une carte.</param>
+    public static async Task<RgbaImage> DrawAsync(string scene, int width, IProgress<double>? progress, string? title = null, bool arena = false, Sor4.Core.Ai.AiJob? job = null)
     {
-        var client = AiKeyStore.Client();
+        var client = AiKeyStore.Client(job ?? (arena ? Sor4.Core.Ai.AiJob.Short : Sor4.Core.Ai.AiJob.Long));
         if (!client.CanDraw) throw new InvalidOperationException("Aucune IA d'images n'est prête : réglez-la dans Réglages ➜ 🤖 Intelligence artificielle (IA locale avec son adresse, Cloudflare gratuit avec son compte, ou OpenAI avec sa clé).");
         // Le modèle choisi (FLUX.3, 9B ou 4B) est chargé s'il ne l'est pas : sinon l'IA dessinerait avec un autre sans le dire.
         void Busy(string t) => MainWindow.Instance.SetBusyText(t);
@@ -26,8 +30,14 @@ public static class AiMaps
         int minW = arena ? NewMapBuilder.ArenaMinWidthPx : NewMapBuilder.MinWidthPx, maxW = arena ? NewMapBuilder.ArenaMaxWidthPx : NewMapBuilder.MaxWidthPx;
         int target = Math.Clamp(width, minW, maxW);
         int wanted = arena ? 1 : Services.Studio?.State.Ai.ImagesPerMap ?? 0;
+        LastSectionPx = -1;
         if (client.PaintsSections)
-            return await new MapPainter(client, Busy, Services.Log).SectionsAsync(scene, target, wanted, style, title, arena, high && client.CanChain, minW, maxW, progress);
+        {
+            var painter = new MapPainter(client, Busy, Services.Log);
+            var painted = await painter.SectionsAsync(scene, target, wanted, style, title, arena, high && client.CanChain, minW, maxW, progress);
+            LastSectionPx = painter.SectionPx;
+            return painted;
+        }
         int parts = wanted > 0 ? Math.Clamp(wanted, 1, 12) : StoryGenerator.PartsFor(width, w, h);
         if (arena) parts = 1;
         var images = new List<RgbaImage>();
