@@ -753,6 +753,19 @@ public sealed class ModStudio
         if (replaces != null && replaces != c.Id && Directory.Exists(CharacterDir(replaces))) Directory.Delete(CharacterDir(replaces), true);
     }
 
+    /// <summary>Autorise ou interdit à un personnage créé de ramasser les armes, sans refaire ses images.</summary>
+    public void SetCharacterWeapons(string id, bool allowed)
+    {
+        if (State.Settings.Characters.Any(c => c.Id == id && c.CanPickupWeapons != allowed))
+        {
+            var s = State.Settings.Clone();
+            s.Characters = s.Characters.Select(c => { var n = c.Clone(); if (n.Id == id) n.CanPickupWeapons = allowed; return n; }).ToList();
+            ApplySettings(s);
+        }
+        foreach (var c in State.Characters.Where(c => c.Id == id)) c.CanPickupWeapons = allowed;
+        SaveState();
+    }
+
     /// <summary>Retire un personnage du jeu ; il reste dans la liste et peut être remis.</summary>
     public void RemoveCharacterFromGame(string id)
     {

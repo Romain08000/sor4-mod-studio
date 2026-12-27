@@ -48,7 +48,7 @@ public sealed partial class CharactersPage : UserControl, IRefreshable
 
         _root.Children.Add(Ui.Muted("Donnez une nouvelle apparence à un personnage : de nouvelles couleurs en quelques clics, ou vos propres images. " +
                                     "Les coups et les animations restent ceux du personnage. La nouvelle apparence remplace une de ses tenues : " +
-                                    "choisissez-la dans le jeu, à la sélection du personnage. Vous pouvez aussi créer un personnage en plus, sans rien remplacer (étape ④). Pour revenir en arrière, désactivez le mod dans la page Mods."));
+                                    "choisissez-la dans le jeu, à la sélection du personnage. Vous pouvez aussi créer un personnage en plus, sans rien remplacer, avec ses coups et ses couleurs (étape ④) ou d'après une photo (étape ⑤). Pour revenir en arrière, désactivez le mod dans la page Mods."));
 
         // 1. Personnage et tenues
         _character = new ComboBox { Name = "Personnage", Width = 260, ItemsSource = _outfits.Select(o => o.Character).Distinct().ToList(), SelectedIndex = 0 };
@@ -106,6 +106,7 @@ public sealed partial class CharactersPage : UserControl, IRefreshable
                    Ui.Button("📥 Installer mes images retouchées…", async (_, _) => await InstallFolderAsync()))), Ui.Res("J3")));
 
         _root.Children.Add(NewCharacterCard());
+        _root.Children.Add(PhotoCard());
         FillOutfits();
     }
 

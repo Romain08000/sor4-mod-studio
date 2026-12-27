@@ -5,6 +5,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.3.10] - 2026-12-27
+
+### Ajouté
+- 📷 **Créer un personnage d'après une photo** (page Personnages, étape ⑤) : le visage, les cheveux, la barbe et les couleurs viennent de la photo, redessinés dans le style du jeu. Il s'ajoute à la sélection du personnage, sans remplacer personne.
+- Deux corps au choix : **homme, avec le corps d'Axel**, ou **femme, avec le corps de Blaze** (SOR4). La carrure, la forme des vêtements, les coups et les animations sont les leurs. Les longs cheveux de Blaze restent, à la couleur de la photo.
+- 🗡️ Pour chaque personnage créé, la case « Peut ramasser les armes » s'active ou se désactive à la création et après.
+- La peau et les cheveux du corps prennent la couleur du visage dessiné. Les couleurs, peau comprise, se changent avant ou après la création (« 🎨 Modifier les couleurs »), et le visage suit. Elles se corrigent à la palette ou à la pipette sur la photo, chaque tête peut être redessinée seule, et cinq poses montrent le résultat avant la création.
+- Les têtes sont dessinées par l'IA locale ou par Cloudflare. Avec Cloudflare, le visage n'est envoyé qu'après votre accord.
+
 ## [0.3.9] - 2026-12-27
 
 ### Modifié

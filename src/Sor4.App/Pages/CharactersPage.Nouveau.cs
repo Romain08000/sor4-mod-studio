@@ -129,6 +129,17 @@ public sealed partial class CharactersPage
                     if (!MainWindow.Confirm($"Supprimer « {it.Name} » et ses images ?")) return;
                     if (await MainWindow.Instance.RunBusy($"Suppression de {it.Name}…", _ => Task.Run(() => studio.DeleteCharacter(it.Id)), "🗑️")) Refresh();
                 })));
+            if (PhotoSave.Exists(studio.CharacterDir(it.Id))) text.Children.Add(Ui.Row(Ui.Button("🎨 Modifier les couleurs", async (_, _) => await EditColorsAsync(it))));
+            var weapons = new CheckBox { Content = "🗡️ Peut ramasser les armes", IsChecked = it.CanPickupWeapons, Margin = new Thickness(0, 4, 0, 0), Foreground = Brushes.White };
+            // Checked/Unchecked et non Click : la case marche aussi avec un lecteur d'écran.
+            async void Changed(object _, RoutedEventArgs __)
+            {
+                bool allowed = weapons.IsChecked == true;
+                await MainWindow.Instance.RunBusy($"Armes de {it.Name}…", p => Task.Run(() => studio.SetCharacterWeapons(it.Id, allowed)), "🗡️");
+                Refresh();
+            }
+            weapons.Checked += Changed; weapons.Unchecked += Changed;
+            text.Children.Add(weapons);
             text.Margin = new Thickness(12, 0, 0, 0);
             var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 24, 6) };
             if (Picture(Path.Combine(studio.CharacterDir(it.Id), NewCharacterBuilder.IconFile)) is { } pic) row.Children.Add(new Image { Source = pic, Height = 130 });

@@ -1,0 +1,167 @@
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using Sor4.Core.Ai;
+using Sor4.Core.Characters;
+using Sor4.Core.Formats;
+using Sor4.Core.Textures;
+using Xunit;
+
+namespace Sor4.Core.Tests;
+
+public class PhotoCharacterTests
+{
+    /// <summary>Tête simplifiée tournée vers la droite, sur fond vert : crâne rond, menton en avant, cou étroit.</summary>
+    private static RgbaImage Head(int n = 256)
+    {
+        var px = new byte[n * n * 4];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                double dx = (x - n * .5) / (n * .25), dy = (y - n * .4) / (n * .3); int o = (y * n + x) * 4;
+                bool on = dx * dx + dy * dy <= 1 || (x > n * .4 && x < n * .55 && y > n * .5 && y < n * .9);
+                (px[o], px[o + 1], px[o + 2]) = on ? ((byte)230, (byte)170, (byte)130) : ((byte)0, (byte)177, (byte)64); px[o + 3] = 255;
+            }
+        return new RgbaImage(n, n, px, premultiplied: false);
+    }
+    private static Dictionary<HeadView, RgbaImage> Heads() => PhotoHeads.Order.ToDictionary(v => v, _ => PhotoHeads.CutOut(Head()));
+
+    [Fact]
+    public void Fond_vert_retire_et_tete_gardee()
+    {
+        var h = PhotoHeads.CutOut(Head());
+        Assert.Equal(0, h.Pixels[3]);
+        Assert.Equal(255, h.Pixels[(100 * 256 + 128) * 4 + 3]);
+        Assert.Throws<InvalidDataException>(() => PhotoHeads.CutOut(new RgbaImage(64, 64, Enumerable.Repeat((byte)200, 64 * 64 * 4).ToArray(), premultiplied: false)));
+    }
+
+    [Fact]
+    public void Crane_en_haut_et_menton_au_dessus_du_cou()
+    {
+        var m = PhotoHeads.FindMarks(Heads());
+        Assert.Equal(5, m.Count);
+        foreach (var (_, k) in m) { Assert.InRange(k.Y1, .08, .13); Assert.InRange(k.Y2, .55, .8); }
+    }
+
+    [Fact]
+    public void Consigne_sans_ce_que_la_personne_ne_porte_pas()
+    {
+        var p = new PhotoPerson("un homme de 30 ans", "crâne rasé", "", false);
+        foreach (var v in PhotoHeads.Order) { Assert.DoesNotContain("lunettes", PhotoHeads.Prompt(p, v)); Assert.DoesNotContain("barbe", PhotoHeads.Prompt(p, v)); }
+        Assert.DoesNotContain("moustache", PhotoHeads.Prompt(p with { FacialHair = "moustache", Glasses = true }, HeadView.Back));
+    }
+
+    [Fact]
+    public void Couleurs_prises_sur_la_photo_et_defaut_en_dehors()
+    {
+        var px = new byte[100 * 100 * 4];
+        for (int i = 0; i < 100 * 100; i++) { px[i * 4] = (byte)(i / 100 < 50 ? 200 : 20); px[i * 4 + 3] = 255; }
+        var c = PhotoColors.Guess(new RgbaImage(100, 100, px, premultiplied: false), 30, 5, 40);
+        Assert.Equal(new Rgb(200, 0, 0), c.Skin); Assert.Equal(new Rgb(20, 0, 0), c.Jacket); Assert.Equal(PhotoColors.Default.Trousers, c.Trousers);
+        var w = PhotoColors.Guess(new RgbaImage(100, 100, px, premultiplied: false), 30, 5, 40, woman: true); Assert.Equal(w.Shirt, w.Trousers);
+    }
+
+    [Fact]
+    public void Peau_et_cheveux_suivent_les_tetes_dessinees_et_pas_la_photo()
+    {
+        static RgbaImage Plain(byte r, byte g, byte b)
+        {
+            var px = new byte[200 * 200 * 4];
+            for (int y = 20; y < 180; y++) for (int x = 50; x < 150; x++) { int o = (y * 200 + x) * 4; px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 255; }
+            return new RgbaImage(200, 200, px, premultiplied: false);
+        }
+        var heads = PhotoHeads.Order.ToDictionary(v => v, v => v == HeadView.Back ? Plain(170, 78, 34) : Plain(249, 205, 159));
+        var before = PhotoColors.Default with { Skin = new(150, 110, 70) }; var c = PhotoHeads.MatchColors(before, heads);
+        Assert.Equal(new Rgb(249, 205, 159), c.Skin); Assert.Equal(new Rgb(170, 78, 34), c.Hair);
+        Assert.Equal((before.Jacket, before.Shirt, before.Trousers), (c.Jacket, c.Shirt, c.Trousers));
+    }
+
+    [Fact]
+    public void Couleurs_modifiables_apres_la_creation_et_le_visage_suit()
+    {
+        static RgbaImage Plain(byte r, byte g, byte b)
+        {
+            var px = new byte[200 * 200 * 4];
+            for (int y = 20; y < 180; y++) for (int x = 50; x < 150; x++) { int o = (y * 200 + x) * 4; px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 255; }
+            return new RgbaImage(200, 200, px, premultiplied: false);
+        }
+        var heads = PhotoHeads.Order.ToDictionary(v => v, v => v == HeadView.Back ? Plain(170, 78, 34) : Plain(249, 205, 159));
+        var colors = PhotoHeads.MatchColors(PhotoColors.Default, heads);
+        string dir = Path.Combine(Path.GetTempPath(), "sor4-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Assert.False(PhotoSave.Exists(dir)); new PhotoSave(colors, heads).Write(dir); Assert.True(PhotoSave.Exists(dir));
+            var back = PhotoSave.Read(dir); Assert.Equal(colors, back.Colors);
+            Assert.Equal(heads[HeadView.Front].Pixels, back.Heads[HeadView.Front].Pixels);
+            Assert.Same(back.Heads, PhotoHeads.Tint(back.Heads, back.Colors));
+            var tinted = PhotoHeads.Tint(back.Heads, back.Colors with { Skin = new(120, 78, 52), Hair = new(40, 60, 160) }); int o = (100 * 200 + 100) * 4;
+            Assert.Equal(new byte[] { 120, 78, 52, 255 }, tinted[HeadView.Front].Pixels[o..(o + 4)]);
+            Assert.Equal(new byte[] { 40, 60, 160, 255 }, tinted[HeadView.Back].Pixels[o..(o + 4)]);
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task Dessin_inutilisable_redemande()
+    {
+        int calls = 0; var bad = TextureCodec.EncodePng(new RgbaImage(64, 64, Enumerable.Repeat((byte)200, 64 * 64 * 4).ToArray(), premultiplied: false));
+        var seeds = new List<long>();
+        await PhotoHeads.DrawAsync(new("un homme de 30 ans", "crâne rasé", "", false), HeadView.Front, Head(), 7, (_, _, s) => { seeds.Add(s); return Task.FromResult(calls++ == 0 ? bad : TextureCodec.EncodePng(Head())); });
+        Assert.Equal(2, calls); Assert.Equal(2, seeds.Distinct().Count());
+    }
+
+    private sealed class Fake(List<(string, string)> log) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            log.Add((r.Method + " " + r.RequestUri!.AbsolutePath, r.Content == null ? "" : await r.Content.ReadAsStringAsync(ct)));
+            return new(HttpStatusCode.OK) { Content = r.Method == HttpMethod.Post ? new StringContent("{\"images\":[{\"id\":\"a1\"}]}", Encoding.UTF8, "application/json") : new ByteArrayContent(new byte[] { 1, 2 }) };
+        }
+    }
+
+    [Fact]
+    public async Task Photo_envoyee_en_reference_puis_retiree_de_la_galerie()
+    {
+        var log = new List<(string Call, string Body)>();
+        var client = new AiClient(new HttpClient(new Fake(log)), new AiSettings { ImageProvider = AiSettings.Local, LocalUrl = "http://ordinateur:8888" }, new AiKeys(null, null, null));
+        Assert.Equal(2, (await client.DrawLikeAsync("tête", new byte[] { 9 }, 7, 768)).Length);
+        var body = JsonNode.Parse(log[0].Body)!;
+        Assert.Equal("reference", (string?)body["workflow"]); Assert.EndsWith("CQ==", (string?)body["init_image"]);
+        Assert.Contains(log, l => l.Call == "DELETE /api/inference/images/gallery/a1");
+    }
+
+    [Fact]
+    public void Image_sans_repere_inchangee_et_taille_gardee()
+    {
+        var pc = new PhotoCharacter(PhotoColors.Default, Heads(), PhotoHeads.FindMarks(Heads())); var img = Head(300);
+        Assert.Same(img, pc.Paint("animatedsprites/autre", img));
+        var r = pc.Paint(PhotoCharacter.BodyOutfit + "/axel_anim0000", img);
+        Assert.Equal((300, 300), (r.Width, r.Height));
+    }
+
+    [Fact]
+    public void Corps_de_Blaze_haut_recolore_et_taille_gardee()
+    {
+        var px = new byte[200 * 200 * 4]; for (int i = 0; i < 200 * 200; i++) { px[i * 4] = 224; px[i * 4 + 1] = 32; px[i * 4 + 2] = 16; px[i * 4 + 3] = 255; }
+        var pc = new PhotoCharacter(PhotoColors.Default with { Shirt = new(20, 40, 200) }, Heads(), PhotoHeads.FindMarks(Heads()));
+        var r = pc.Paint(PhotoCharacter.BlazeOutfit + "/blaze_0000", new RgbaImage(200, 200, px, premultiplied: false));
+        Assert.Equal((200, 200), (r.Width, r.Height)); int o = (190 * 200 + 20) * 4; Assert.True(r.Pixels[o + 2] > r.Pixels[o] + 80);
+        int face = (28 * 200 + 120) * 4; Assert.True(r.Pixels[face] > r.Pixels[face + 2]);
+    }
+
+    [SampleFact]
+    public void Tous_les_reperes_de_Blaze_sont_des_images_du_jeu()
+    {
+        var names = NewCharacterBuilder.Textures(Bigfile.ParseRaw(Samples.VanillaRaw()), "characters/sor4_playables/chrsor4blaze", PhotoCharacter.BlazeOutfit).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(284, PhotoCharacter.BlazeMarks.Count); Assert.All(PhotoCharacter.BlazeMarks.Keys, k => Assert.Contains(k, names));
+    }
+
+    [SampleFact]
+    public void Toutes_les_images_d_Axel_ont_un_repere()
+    {
+        var bf = Bigfile.ParseRaw(Samples.VanillaRaw());
+        var names = NewCharacterBuilder.Textures(bf, "characters/sor4_playables/chrsor4axel", PhotoCharacter.BodyOutfit).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.All(PhotoCharacter.Marks.Keys, k => Assert.Contains(k, names));
+        Assert.True(names.Count - PhotoCharacter.Marks.Count < 70, $"{names.Count - PhotoCharacter.Marks.Count} images sans repère");
+    }
+}

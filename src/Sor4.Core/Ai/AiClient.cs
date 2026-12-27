@@ -547,6 +547,28 @@ public sealed class AiClient
         // Sans esquisse (tableau vide) : image entièrement libre, à la taille demandée.
         if (init.Length > 0) { body["strength"] = strength; body["init_image"] = "data:image/png;base64," + Convert.ToBase64String(init); }
         if (mask != null) body["mask_image"] = "data:image/png;base64," + Convert.ToBase64String(mask);
+        return await GenerateLocalAsync(b, body, ct);
+    }
+
+    /// <summary>Vrai si l'IA d'images sait dessiner d'après une image de référence (IA locale ou Cloudflare).</summary>
+    public bool CanFollowReference => CanChain || (_s.ImageProvider == AiSettings.Cloudflare && CanDraw);
+
+    /// <summary>Dessine une image carrée d'après une image de référence : elle guide le sujet, elle n'est pas repeinte.</summary>
+    public async Task<byte[]> DrawLikeAsync(string prompt, byte[] reference, long seed, int side, CancellationToken ct = default)
+    {
+        if (_s.ImageProvider == AiSettings.Cloudflare) return await CloudflareDrawAsync(prompt, reference, seed, side, side, ct);
+        if (_s.ImageProvider != AiSettings.Local) throw new AiException("Cette IA ne sait pas dessiner d'après une photo : choisissez l'IA locale ou Cloudflare (Réglages ➜ 🤖).");
+        string b = LocalBase() ?? throw new AiException("Adresse de l'IA locale invalide.");
+        return await GenerateLocalAsync(b, new JsonObject
+        {
+            ["prompt"] = prompt, ["width"] = side, ["height"] = side, ["seed"] = seed, ["guidance"] = 1.0, ["steps"] = 6,
+            ["workflow"] = "reference", ["init_image"] = "data:image/png;base64," + Convert.ToBase64String(reference),
+        }, ct);
+    }
+
+    /// <summary>Envoie la demande à Unsloth Studio, récupère l'image et la retire aussitôt de sa galerie.</summary>
+    private async Task<byte[]> GenerateLocalAsync(string b, JsonObject body, CancellationToken ct)
+    {
         var json = await PostAsync(b + "/api/inference/images/generate", body, _keys.Local, "l'IA locale", bearer: true, ct);
         string id = json["images"]?.AsArray().FirstOrDefault()?["id"]?.ToString() ?? throw new AiException("L'IA locale n'a renvoyé aucune image.");
         using var get = new HttpRequestMessage(HttpMethod.Get, $"{b}/api/inference/images/gallery/{Uri.EscapeDataString(id)}/file");

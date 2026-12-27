@@ -57,6 +57,19 @@ public class NewCharacterTests
         Assert.All(langs, l => Assert.Contains(l.GetAll(2), kv => kv.AsMessage()!.Get(1)?.String == key && kv.AsMessage()!.Get(2)?.String == "NOVA"));
     }
 
+    [Theory]
+    [InlineData(Axel)]
+    [InlineData("characters/sor4_playables/chrsor4blaze")]
+    public void Armes_activables_et_desactivables(string source)
+    {
+        foreach (bool allowed in new[] { true, false })
+        {
+            var bf = Bigfile.ParseRaw(Samples.VanillaRaw()); var c = Nova(source: source, outfit: source.Replace("characters/sor4_playables/chr", "animatedsprites/sor4/playables/spr")); c.CanPickupWeapons = allowed;
+            TweakEngine.Apply(bf, new TweakSettings { Characters = { c } });
+            Assert.Equal(allowed ? 1 : 0, Num(ProtoMessage.Parse(bf.Find("CharacterData", "characters/mes_personnages/nova")!.Payload), CharacterCatalog.FieldCanPickupWeapons));
+        }
+    }
+
     [SampleFact]
     public void Quatre_personnages_restent_atteignables()
     {
