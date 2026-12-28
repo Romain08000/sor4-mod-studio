@@ -107,6 +107,8 @@ public sealed partial class CharactersPage
         Refresh();
     }
 
+    private const string HoldText = "✊ Garde l'arme en main pour frapper (sinon il la lance, comme Shiva)";
+
     private UIElement CreatedCharacters()
     {
         var studio = Services.Studio!;
@@ -131,15 +133,17 @@ public sealed partial class CharactersPage
                 })));
             if (PhotoSave.Exists(studio.CharacterDir(it.Id))) text.Children.Add(Ui.Row(Ui.Button("🎨 Modifier les couleurs", async (_, _) => await EditColorsAsync(it))));
             var weapons = new CheckBox { Content = "🗡️ Peut ramasser les armes", IsChecked = it.CanPickupWeapons, Margin = new Thickness(0, 4, 0, 0), Foreground = Brushes.White };
+            var holds = new CheckBox { Content = HoldText, IsChecked = it.HoldsWeapons, IsEnabled = it.CanPickupWeapons, Margin = new Thickness(0, 4, 0, 0), Foreground = Brushes.White };
             // Checked/Unchecked et non Click : la case marche aussi avec un lecteur d'écran.
             async void Changed(object _, RoutedEventArgs __)
             {
-                bool allowed = weapons.IsChecked == true;
-                await MainWindow.Instance.RunBusy($"Armes de {it.Name}…", p => Task.Run(() => studio.SetCharacterWeapons(it.Id, allowed)), "🗡️");
+                bool allowed = weapons.IsChecked == true, keep = holds.IsChecked == true;
+                await MainWindow.Instance.RunBusy($"Armes de {it.Name}…", p => Task.Run(() => studio.SetCharacterWeapons(it.Id, allowed, keep)), "🗡️");
                 Refresh();
             }
             weapons.Checked += Changed; weapons.Unchecked += Changed;
             text.Children.Add(weapons);
+            if (it.CanChooseHold) { holds.Checked += Changed; holds.Unchecked += Changed; text.Children.Add(holds); }
             text.Margin = new Thickness(12, 0, 0, 0);
             var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 24, 6) };
             if (Picture(Path.Combine(studio.CharacterDir(it.Id), NewCharacterBuilder.IconFile)) is { } pic) row.Children.Add(new Image { Source = pic, Height = 130 });

@@ -14,6 +14,10 @@
     <EmbeddedResource Include="Characters\parts.json" LogicalName="Sor4.Core.Characters.parts.json" />
     <EmbeddedResource Include="Characters\photo-axel.json" LogicalName="Sor4.Core.Characters.photo-axel.json" />
     <EmbeddedResource Include="Characters\photo-blaze.json" LogicalName="Sor4.Core.Characters.photo-blaze.json" />
+    <EmbeddedResource Include="Characters\photo-adam.json" LogicalName="Sor4.Core.Characters.photo-adam.json" />
+    <EmbeddedResource Include="Characters\photo-cherry.json" LogicalName="Sor4.Core.Characters.photo-cherry.json" />
+    <EmbeddedResource Include="Characters\photo-floyd.json" LogicalName="Sor4.Core.Characters.photo-floyd.json" />
+    <EmbeddedResource Include="Characters\photo-shiva.json" LogicalName="Sor4.Core.Characters.photo-shiva.json" />
     <EmbeddedResource Include="Game\menu-patch.json" LogicalName="Sor4.Core.Game.menu-patch.json" />
     <EmbeddedResource Include="Levels\Decors\*.png" LogicalName="Sor4.Core.Levels.Decors.%(Filename)%(Extension)" />
     <InternalsVisibleTo Include="Sor4.Core.Tests" />

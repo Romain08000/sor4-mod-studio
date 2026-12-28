@@ -744,25 +744,31 @@ public sealed class ModStudio
     public void AddCharacter(Sor4.Core.Characters.NewCharacter c, string? replaces = null)
     {
         var s = State.Settings.Clone();
-        s.Characters.RemoveAll(x => x.Id == c.Id || x.Id == replaces);
-        s.Characters.Add(c.Clone());
+        PutCharacter(s.Characters, c, replaces);
         ApplySettings(s);
-        State.Characters.RemoveAll(x => x.Id == c.Id || x.Id == replaces);
-        State.Characters.Add(c.Clone());
+        PutCharacter(State.Characters, c, replaces);
         SaveState();
         if (replaces != null && replaces != c.Id && Directory.Exists(CharacterDir(replaces))) Directory.Delete(CharacterDir(replaces), true);
     }
 
-    /// <summary>Autorise ou interdit à un personnage créé de ramasser les armes, sans refaire ses images.</summary>
-    public void SetCharacterWeapons(string id, bool allowed)
+    /// <summary>Ajoute un personnage en fin de liste ; s'il en remplace un, il prend sa place : les parties enregistrées désignent les personnages par leur rang.</summary>
+    internal static void PutCharacter(List<Sor4.Core.Characters.NewCharacter> list, Sor4.Core.Characters.NewCharacter c, string? replaces)
     {
-        if (State.Settings.Characters.Any(c => c.Id == id && c.CanPickupWeapons != allowed))
+        int at = list.FindIndex(x => x.Id == c.Id || x.Id == replaces);
+        list.RemoveAll(x => x.Id == c.Id || x.Id == replaces);
+        list.Insert(at < 0 ? list.Count : at, c.Clone());
+    }
+
+    /// <summary>Autorise ou interdit à un personnage créé de ramasser les armes, sans refaire ses images.</summary>
+    public void SetCharacterWeapons(string id, bool allowed, bool holds = false)
+    {
+        if (State.Settings.Characters.Any(c => c.Id == id && (c.CanPickupWeapons != allowed || c.HoldsWeapons != holds)))
         {
             var s = State.Settings.Clone();
-            s.Characters = s.Characters.Select(c => { var n = c.Clone(); if (n.Id == id) n.CanPickupWeapons = allowed; return n; }).ToList();
+            s.Characters = s.Characters.Select(c => { var n = c.Clone(); if (n.Id == id) { n.CanPickupWeapons = allowed; n.HoldsWeapons = holds; } return n; }).ToList();
             ApplySettings(s);
         }
-        foreach (var c in State.Characters.Where(c => c.Id == id)) c.CanPickupWeapons = allowed;
+        foreach (var c in State.Characters.Where(c => c.Id == id)) { c.CanPickupWeapons = allowed; c.HoldsWeapons = holds; }
         SaveState();
     }
 

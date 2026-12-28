@@ -70,6 +70,37 @@ public class NewCharacterTests
         }
     }
 
+    /// <summary>Changer les couleurs d'un personnage ne doit pas décaler les autres : la sauvegarde du jeu les désigne par leur rang.</summary>
+    [Fact]
+    public void Un_personnage_modifie_garde_sa_place()
+    {
+        NewCharacter P(string id) => new() { Id = id, Name = id };
+        var l = new List<NewCharacter> { P("a"), P("b"), P("c") };
+        ModStudio.PutCharacter(l, P("a"), "a"); Assert.Equal(new[] { "a", "b", "c" }, l.Select(x => x.Id));
+        ModStudio.PutCharacter(l, P("n"), "b"); Assert.Equal(new[] { "a", "n", "c" }, l.Select(x => x.Id));
+        ModStudio.PutCharacter(l, P("d"), null); Assert.Equal(new[] { "a", "n", "c", "d" }, l.Select(x => x.Id));
+    }
+
+    /// <summary>« Garder en main » ne touche que le personnage créé : le Shiva du jeu reste celui d'origine.</summary>
+    [SampleFact]
+    public void Shiva_cree_lance_ou_garde_l_arme_sans_changer_celui_du_jeu()
+    {
+        const string shiva = ShivaHoldsWeaponsTweak.Shiva, sprite = ShivaHoldsWeaponsTweak.ShivaSprite;
+        var before = Bigfile.ParseRaw(Samples.VanillaRaw());
+        foreach (bool holds in new[] { false, true })
+        {
+            var bf = Bigfile.ParseRaw(Samples.VanillaRaw()); var c = Nova(source: shiva, outfit: sprite); c.HoldsWeapons = holds;
+            TweakEngine.Apply(bf, new TweakSettings { Characters = { c } });
+            Assert.Equal(before.Find("CharacterData", shiva)!.Payload, bf.Find("CharacterData", shiva)!.Payload);
+            Assert.Equal(before.Find("AnimatedSpriteData", sprite)!.Payload, bf.Find("AnimatedSpriteData", sprite)!.Payload);
+            var fiche = ProtoMessage.Parse(bf.Find("CharacterData", "characters/mes_personnages/nova")!.Payload);
+            Assert.Equal(holds, WeaponMoves.HasWeaponAttack(fiche));
+            var anims = ProtoMessage.Parse(bf.Find("AnimatedSpriteData", "animatedsprites/mes_personnages/nova")!.Payload).GetAll(1).Select(f => f.AsMessage()!.Get(1)!.String).ToList();
+            Assert.Equal(holds, anims.Contains(ShivaHoldsWeaponsTweak.StrikeAnimation));
+            Assert.Equal(!holds, anims.Contains(ShivaHoldsWeaponsTweak.PickupAnimation));
+        }
+    }
+
     [SampleFact]
     public void Quatre_personnages_restent_atteignables()
     {

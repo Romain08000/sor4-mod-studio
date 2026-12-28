@@ -16,13 +16,13 @@ public sealed record PhotoColors(Rgb Skin, Rgb Hair, Rgb Jacket, Rgb Shirt, Rgb 
     /// Première estimation, à corriger à la pipette : la peau au milieu du cadre du visage, les cheveux en haut, les vêtements en dessous.
     /// Ce que la photo ne montre pas garde sa couleur par défaut.
     /// </summary>
-    public static PhotoColors Guess(RgbaImage photo, double x, double y, double side, bool woman = false)
+    public static PhotoColors Guess(RgbaImage photo, double x, double y, double side, PhotoBody? body = null)
     {
         Rgb At(double u, double v, Rgb otherwise) => Pick(photo, x + u * side, y + v * side, side * .05) ?? otherwise;
         var jacket = At(.12, 1.5, Default.Jacket);
         var shirt = At(.5, 1.5, jacket);
-        // Corps de Blaze : cette couleur est celle des côtés des bottes ; sans jambes sur la photo, ils suivent les bottes.
-        return new(At(.5, .58, Default.Skin), At(.5, .1, Default.Hair), jacket, shirt, At(.4, 3.6, woman ? shirt : Default.Trousers));
+        var c = new PhotoColors(At(.5, .58, Default.Skin), At(.5, .1, Default.Hair), jacket, shirt, At(.4, 3.6, Default.Trousers));
+        return body?.Adapt(c) ?? c;
     }
 
     /// <summary>Couleur médiane d'un petit carré de la photo ; null hors de l'image.</summary>
@@ -48,8 +48,8 @@ public enum HeadView { ThreeQuarter, Profile, Front, Down, Back }
 /// </summary>
 public sealed partial class PhotoCharacter
 {
-    /// <summary>Tenues dont les repères sont connus : corps masculin (Axel) et corps féminin (Blaze).</summary>
-    public const string BodyOutfit = "animatedsprites/sor4/playables/sprsor4axel", BlazeOutfit = "animatedsprites/sor4/playables/sprsor4blaze";
+    /// <summary>Tenues dont les repères sont connus : Axel, Blaze, Adam, Cherry, Floyd et Shiva (SOR4).</summary>
+    public const string BodyOutfit = "animatedsprites/sor4/playables/sprsor4axel", BlazeOutfit = "animatedsprites/sor4/playables/sprsor4blaze", AdamOutfit = "animatedsprites/sor4/playables/sprsor4adam", CherryOutfit = "animatedsprites/sor4/playables/sprsor4cherry", FloydOutfit = "animatedsprites/sor4/playables/sprsor4floyd", ShivaOutfit = "animatedsprites/sor4/playables/sprsor4shiva_playable";
     public const int HeadSize = 768;
     private const int Margin = 80;
 
@@ -73,6 +73,12 @@ public sealed partial class PhotoCharacter
         [JsonPropertyName("centre")] public double[]? Middle { get; set; }
         /// <summary>Éclairage bleu : veste et cheveux gardent la teinte du jeu.</summary>
         [JsonPropertyName("froid")] public bool Cold { get; set; }
+        /// <summary>Image sans couleurs propres : traits noirs, ou éclair d'une seule teinte.</summary>
+        [JsonPropertyName("trait")] public bool Line { get; set; }
+        /// <summary>Un bras ou l'épaule passe devant la tête.</summary>
+        [JsonPropertyName("devant")] public bool Front { get; set; }
+        /// <summary>Part d'un morceau tolérée dans la tête pour qu'il compte encore comme un bras passé devant.</summary>
+        [JsonPropertyName("bras")] public double Arm { get; set; } = .5;
     }
 
     private static Lazy<Dictionary<string, Mark>> Load(string body) => new(() =>
@@ -80,9 +86,13 @@ public sealed partial class PhotoCharacter
         using var s = typeof(PhotoCharacter).Assembly.GetManifestResourceStream($"Sor4.Core.Characters.photo-{body}.json")!;
         return new Dictionary<string, Mark>(JsonSerializer.Deserialize<Dictionary<string, Mark>>(s)!, StringComparer.OrdinalIgnoreCase);
     });
-    private static readonly Lazy<Dictionary<string, Mark>> MarksLazy = Load("axel"), BlazeLazy = Load("blaze");
+    private static readonly Lazy<Dictionary<string, Mark>> MarksLazy = Load("axel"), BlazeLazy = Load("blaze"), AdamLazy = Load("adam"), CherryLazy = Load("cherry"), FloydLazy = Load("floyd"), ShivaLazy = Load("shiva");
     internal static IReadOnlyDictionary<string, Mark> Marks => MarksLazy.Value;
     internal static IReadOnlyDictionary<string, Mark> BlazeMarks => BlazeLazy.Value;
+    internal static IReadOnlyDictionary<string, Mark> AdamMarks => AdamLazy.Value;
+    internal static IReadOnlyDictionary<string, Mark> CherryMarks => CherryLazy.Value;
+    internal static IReadOnlyDictionary<string, Mark> FloydMarks => FloydLazy.Value;
+    internal static IReadOnlyDictionary<string, Mark> ShivaMarks => ShivaLazy.Value;
 
     /// <summary>Repères des têtes dessinées, en fraction de leur côté : sommet du crâne et menton.</summary>
     internal static readonly IReadOnlyDictionary<HeadView, (double X1, double Y1, double X2, double Y2)> HeadMarks =
@@ -108,14 +118,14 @@ public sealed partial class PhotoCharacter
     /// <summary>Image du jeu (nom sans extension) → image du personnage. Une image sans repère (flammes, éclairs) reste telle quelle.</summary>
     public RgbaImage Paint(string texture, RgbaImage image)
     {
-        bool blaze = BlazeMarks.TryGetValue(texture, out var m);
-        if (!blaze && !Marks.TryGetValue(texture, out m) || m!.View == "telle") return image;
+        bool blaze = BlazeMarks.TryGetValue(texture, out var m), adam = !blaze && AdamMarks.TryGetValue(texture, out m), cherry = !blaze && !adam && CherryMarks.TryGetValue(texture, out m), floyd = !blaze && !adam && !cherry && FloydMarks.TryGetValue(texture, out m), shiva = !blaze && !adam && !cherry && !floyd && ShivaMarks.TryGetValue(texture, out m);
+        if (!blaze && !adam && !cherry && !floyd && !shiva && !Marks.TryGetValue(texture, out m) || m!.View == "telle") return image;
         var src = image.Premultiplied ? TextureCodec.Unpremultiply(image) : image;
         int w = src.Width + 2 * Margin, h = src.Height + 2 * Margin;
         var px = new byte[w * h * 4];
         for (int y = 0; y < src.Height; y++) Buffer.BlockCopy(src.Pixels, y * src.Width * 4, px, ((y + Margin) * w + Margin) * 4, src.Width * 4);
         if (m.Left) Mirror(px, w, h);
-        var done = blaze ? PaintBlaze(px, w, h, m) : new Pose(this, px, w, h, m).Run();
+        var done = blaze ? PaintBlaze(px, w, h, m) : adam ? PaintAdam(px, w, h, m) : cherry ? PaintCherry(px, w, h, m) : floyd ? PaintFloyd(px, w, h, m) : shiva ? PaintShiva(px, w, h, m) : new Pose(this, px, w, h, m).Run();
         if (m.Left) Mirror(done, w, h);
         var res = new byte[src.Width * src.Height * 4];
         for (int y = 0; y < src.Height; y++) Buffer.BlockCopy(done, ((y + Margin) * w + Margin) * 4, res, y * src.Width * 4, src.Width * 4);

@@ -68,7 +68,7 @@
 | 📝 | **Demande envoyée à l'IA** | Visible (grisée) et modifiable : demande de conception d'une histoire, style des images. Un clic pour revenir à la demande automatique. |
 | 📖 | **Histoire perso** | Le menu principal du jeu gagne **HISTOIRE PERSO** et **NIVEAUX PERSO** (vrais noms des chapitres), sous HISTOIRE et CHOIX DU NIVEAU qui restent d'origine. Ajout en mémoire au lancement, sans modifier SOR4.exe. |
 | 🌟 | **Personnage en plus** | Un nouveau personnage dans la sélection, sans remplacer personne : nom, vie, force, couleurs, portrait. Il reprend les coups d'un personnage du jeu. |
-| 📷 | **Personnage d'après une photo** | Visage, cheveux, barbe et couleurs d'une photo, redessinés dans le style du jeu, sur le corps et avec les coups d'Axel ou de Blaze (SOR4). Demande une IA d'images (locale ou Cloudflare). |
+| 📷 | **Personnage d'après une photo** | Visage, cheveux, barbe et couleurs d'une photo, redessinés dans le style du jeu, sur le corps et avec les coups d'Axel, d'Adam, de Floyd, de Shiva, de Blaze ou de Cherry (SOR4). Demande une IA d'images (locale ou Cloudflare). |
 | 👥 | **Joueurs (1 à 4)** | Une carte par joueur (J1 bleu, J2 rouge, J3 vert, J4 jaune) : humain ou bot, personnage, vie, armes. |
 | 🤖 | **Bots « Rage Bots »** | Si le mod tiers Rage Bots est installé : choix des bots, de leur personnage, tenue, agressivité, niveau et comportement. |
 | ⬆️ | **Mises à jour** | Vérification au démarrage ; un clic télécharge, vérifie l'empreinte et remplace l'exe, puis redémarre. |

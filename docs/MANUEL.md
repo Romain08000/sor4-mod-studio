@@ -268,11 +268,11 @@ Son portrait, sa case et son visage sont dessinés à partir de sa pose. Il y a 
 Avec une tenue « palette » (SOR1, SOR2, SOR3), ce sont les images d'origine du personnage qui sont utilisées.
 
 ### 10.2 Créer un personnage d'après une photo 📷
-Il s'ajoute lui aussi à droite de Shiva. **De la photo** viennent le visage, les cheveux, la barbe et les couleurs. **D'Axel** (homme) ou **de Blaze** (femme), dans leur tenue de SOR4, viennent la carrure, la forme des vêtements, les coups et les animations : une robe ou un manteau long n'est pas reproduit.
+Il s'ajoute lui aussi à droite de Shiva. **De la photo** viennent le visage, les cheveux, la barbe et les couleurs. Du personnage du jeu choisi, dans sa tenue de SOR4 (**Axel, Adam, Floyd ou Shiva** pour un homme, **Blaze ou Cherry** pour une femme), viennent la carrure, la forme des vêtements, les coups et les animations : une robe ou un manteau long n'est pas reproduit.
 
 Il faut une IA d'images réglée dans **Réglages ➜ 🤖** : l'IA locale (modèle FLUX.2 klein 9B ou 4B) ou Cloudflare.
 
-1. En ⑤, choisissez **Homme, avec le corps d'Axel** ou **Femme, avec le corps de Blaze**, puis cliquez sur **📷 Choisir une photo…**. Prenez une photo nette, le visage de face ou de trois quarts. Demandez son accord à la personne.
+1. En ⑤, choisissez le corps le plus proche de la personne, par exemple **Homme, avec le corps d'Axel** ou **Femme, avec le corps de Blaze**, puis cliquez sur **📷 Choisir une photo…**. Prenez une photo nette, le visage de face ou de trois quarts. Demandez son accord à la personne.
 2. **Encadrez la tête** : cliquez au milieu du visage et tirez. Les cheveux et le menton doivent être dans le cadre.
 3. **Vérifiez les couleurs** : cliquez sur une couleur, puis à l'endroit voulu de la photo ou dans la palette. La peau et les cheveux seront ensuite repris du visage dessiné, pour que le corps ait la même couleur que la tête.
 4. **Décrivez la personne** : âge, cheveux, barbe, lunettes. Des cheveux plus longs que le menton cacheraient le cou : décrivez-les « au carré ».
@@ -280,11 +280,16 @@ Il faut une IA d'images réglée dans **Réglages ➜ 🤖** : l'IA locale (mod�
 6. Une tête ne va pas ? Redessinez-la avec son bouton **🔄**. Refaire « Trois quarts » refait toutes les autres, car elle leur sert de modèle.
 7. Donnez un **nom**, réglez la **vie** et la **force**, puis cliquez sur **🌟 Créer ce personnage d'après la photo**.
 
-**Armes** : la case « 🗡️ Peut ramasser les armes » se trouve à la création, puis dans la liste des personnages créés, où elle se change à tout moment.
+**Armes** : la case « 🗡️ Peut ramasser les armes » se trouve à la création, puis dans la liste des personnages créés, où elle se change à tout moment. À partir de Shiva, une seconde case, « ✊ Garde l'arme en main pour frapper », choisit entre garder l'arme et la lancer comme lui. Aucune image du jeu ne montre Shiva avec une arme : elle peut flotter près de la main.
 
 **Changer les couleurs plus tard** : dans la liste des personnages créés, cliquez sur « 🎨 Modifier les couleurs », choisissez peau, cheveux ou vêtements, puis « 💾 Enregistrer ces couleurs ». Ni la photo ni l'IA ne sont nécessaires. Le logiciel garde les têtes dessinées, pas la photo.
 
 Avec le corps de Blaze, ses longs cheveux restent dans le dos, à la couleur de la photo, même si la personne a les cheveux courts. La couleur « Haut, jupe et bottes » s'applique aux trois.
+
+Ce qui reste du personnage du jeu :
+- **Floyd** : ses bras mécaniques restent en métal, et ses tatouages restent.
+- **Cherry** : sa guitare garde sa couleur.
+- **Shiva** : il est torse nu. Sur les quelques poses où sa tête est cachée, sa longue chevelure reste, à la couleur de la photo.
 
 Avec Cloudflare, le visage encadré est envoyé sur Internet ; le logiciel demande votre accord avant.
 

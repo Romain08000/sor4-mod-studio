@@ -174,9 +174,12 @@ public sealed class ShivaHoldsWeaponsTweak : ITweak
     public string Id => "shiva-armes";
     public string DisplayName => "Shiva (SOR4) garde les armes";
 
-    public IReadOnlyList<string> Apply(Bigfile bigfile)
+    public IReadOnlyList<string> Apply(Bigfile bigfile) => Apply(bigfile, Shiva, ShivaSprite);
+
+    /// <summary>Même réglage sur une fiche et des animations données : celles du jeu, ou celles d'un personnage créé à partir de Shiva.</summary>
+    public static IReadOnlyList<string> Apply(Bigfile bigfile, string character, string animations)
     {
-        var e = bigfile.Find(CharacterCatalog.CharacterType, Shiva);
+        var e = bigfile.Find(CharacterCatalog.CharacterType, character);
         if (e == null) return Array.Empty<string>();
         var msg = ProtoMessage.Parse(e.Payload);
         bool modified = false;
@@ -184,7 +187,7 @@ public sealed class ShivaHoldsWeaponsTweak : ITweak
             if (msg.Get(n) is { Wire: WireType.Varint, Varint: not 0 }) { msg.SetVarint(n, 0); modified = true; }
         if (WeaponMoves.AddOwnWeaponAttack(msg) != null) modified = true;
         // 0.1.12 : sa frappe avec arme prend la poussée de paume (voir StrikeAnimation plus bas) au lieu de « Claw ».
-        var sprite0 = bigfile.Find("AnimatedSpriteData", ShivaSprite);
+        var sprite0 = bigfile.Find("AnimatedSpriteData", animations);
         bool hasPick = sprite0 != null && FindAnim(ProtoMessage.Parse(sprite0.Payload), PickupAnimation) != null
                        || sprite0 != null && FindAnim(ProtoMessage.Parse(sprite0.Payload), StrikeAnimation) != null;
         if (hasPick)
@@ -212,7 +215,7 @@ public sealed class ShivaHoldsWeaponsTweak : ITweak
         // alors que chez Shiva il est aussi à la 1re image de Stand, Walk, Jump, Land, Catch et des coups reçus légers.
         // Il lâchait donc l'arme dès qu'il se remettait debout. On le retire de ces animations-là ; les lancers,
         // les coups spéciaux (Ultra) et les saisies le gardent, comme chez Axel.
-        var sprite = bigfile.Find("AnimatedSpriteData", ShivaSprite);
+        var sprite = bigfile.Find("AnimatedSpriteData", animations);
         if (sprite != null)
         {
             var spr = ProtoMessage.Parse(sprite.Payload);

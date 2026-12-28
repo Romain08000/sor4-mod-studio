@@ -141,6 +141,13 @@ internal sealed class PixelMask
         return near;
     }
 
+    /// <summary>Referme les creux plus étroits que deux fois <paramref name="radius"/> (disque).</summary>
+    public bool[] CloseDisc(bool[] m, double radius)
+    {
+        double r2 = radius * radius; bool Far(int[] near, int i) { if (near[i] < 0) return true; double dx = i % W - near[i] % W, dy = i / W - near[i] / W; return dx * dx + dy * dy > r2; }
+        var a = Nearest(m); var wide = Where(i => !Far(a, i)); var b = Nearest(Where(i => !wide[i])); return Where(i => m[i] || (wide[i] && Far(b, i)));
+    }
+
     /// <summary>Remplace les pixels de <paramref name="target"/> par la couleur moyenne de leurs voisins valables.</summary>
     public void Smooth(byte[] rgba, bool[] target, bool[] valid, double sigma)
     {

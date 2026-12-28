@@ -24,6 +24,9 @@ public sealed class NewCharacter
     /// <summary>Multiplicateur des dégâts de ses coups.</summary>
     public double Damage { get; set; } = 1;
     public bool CanPickupWeapons { get; set; } = true;
+    /// <summary>Seulement au départ de Shiva : garde l'arme en main et frappe avec, au lieu de la lancer aussitôt.</summary>
+    public bool HoldsWeapons { get; set; }
+    public bool CanChooseHold => Source == ShivaHoldsWeaponsTweak.Shiva;
 
     public const double MinHealth = 50, MaxHealth = 300, MinDamage = 0.5, MaxDamage = 1.5;
     public const int MaxNameLength = 12;
@@ -194,6 +197,8 @@ public static class NewCharacterBuilder
         InsertAfter(bf, CharacterCatalog.CharacterType, new[] { new BigfileEntry(CharacterCatalog.CharacterType, chr, fiche.ToBytes()) });
         deps.Add((chr, CharacterCatalog.CharacterType, NewMapBuilder.DepsOf(bf, c.Source, CharacterCatalog.CharacterType)
             .Select(d => d.Name == srcAnim ? (anim, d.Type) : d.Name == srcFace ? (face, d.Type) : d).ToList()));
+
+        if (c.HoldsWeapons && c.CanPickupWeapons && c.CanChooseHold) ShivaHoldsWeaponsTweak.Apply(bf, chr, anim);
 
         // Case de l'écran de sélection.
         var me = bf.OfType(MetaType).FirstOrDefault() ?? throw new InvalidDataException("MetaGameConfigData introuvable.");

@@ -58,7 +58,7 @@ public class PhotoCharacterTests
         for (int i = 0; i < 100 * 100; i++) { px[i * 4] = (byte)(i / 100 < 50 ? 200 : 20); px[i * 4 + 3] = 255; }
         var c = PhotoColors.Guess(new RgbaImage(100, 100, px, premultiplied: false), 30, 5, 40);
         Assert.Equal(new Rgb(200, 0, 0), c.Skin); Assert.Equal(new Rgb(20, 0, 0), c.Jacket); Assert.Equal(PhotoColors.Default.Trousers, c.Trousers);
-        var w = PhotoColors.Guess(new RgbaImage(100, 100, px, premultiplied: false), 30, 5, 40, woman: true); Assert.Equal(w.Shirt, w.Trousers);
+        var w = PhotoColors.Guess(new RgbaImage(100, 100, px, premultiplied: false), 30, 5, 40, PhotoBody.ByOutfit(PhotoCharacter.BlazeOutfit)); Assert.Equal(w.Shirt, w.Trousers);
     }
 
     [Fact]
@@ -147,6 +147,70 @@ public class PhotoCharacterTests
         var r = pc.Paint(PhotoCharacter.BlazeOutfit + "/blaze_0000", new RgbaImage(200, 200, px, premultiplied: false));
         Assert.Equal((200, 200), (r.Width, r.Height)); int o = (190 * 200 + 20) * 4; Assert.True(r.Pixels[o + 2] > r.Pixels[o] + 80);
         int face = (28 * 200 + 120) * 4; Assert.True(r.Pixels[face] > r.Pixels[face + 2]);
+    }
+
+    [Fact]
+    public void Corps_d_Adam_chemise_recoloree_et_taille_gardee()
+    {
+        var px = new byte[200 * 200 * 4]; for (int i = 0; i < 200 * 200; i++) { px[i * 4] = 245; px[i * 4 + 1] = 222; px[i * 4 + 2] = 16; px[i * 4 + 3] = 255; }
+        var pc = new PhotoCharacter(PhotoColors.Default with { Jacket = new(20, 40, 200) }, Heads(), PhotoHeads.FindMarks(Heads()));
+        var r = pc.Paint(PhotoCharacter.AdamOutfit + "/adam_0000", new RgbaImage(200, 200, px, premultiplied: false));
+        Assert.Equal((200, 200), (r.Width, r.Height)); int o = (190 * 200 + 20) * 4; Assert.True(r.Pixels[o + 2] > r.Pixels[o] + 80);
+    }
+
+    [Fact]
+    public void Chaque_corps_a_ses_poses_d_apercu_reperees()
+    {
+        foreach (var b in PhotoBody.All)
+        {
+            var marks = b.Key switch { "blaze" => PhotoCharacter.BlazeMarks, "adam" => PhotoCharacter.AdamMarks, "cherry" => PhotoCharacter.CherryMarks, "floyd" => PhotoCharacter.FloydMarks, "shiva" => PhotoCharacter.ShivaMarks, _ => PhotoCharacter.Marks };
+            Assert.Equal(5, b.Parts.Count); Assert.Same(b, PhotoBody.ByOutfit(b.Outfit));
+            Assert.All(b.Previews, n => Assert.True(marks.ContainsKey(b.Texture(n)), b.Texture(n)));
+        }
+    }
+
+    [Fact]
+    public void Corps_de_Cherry_haut_recolore_guitare_et_taille_gardees()
+    {
+        var px = new byte[200 * 200 * 4];
+        for (int i = 0; i < 200 * 200; i++) { bool g = i % 200 > 150; px[i * 4] = (byte)(g ? 220 : 255); px[i * 4 + 1] = (byte)(g ? 197 : 217); px[i * 4 + 2] = (byte)(g ? 25 : 60); px[i * 4 + 3] = 255; }
+        var pc = new PhotoCharacter(PhotoColors.Default with { Jacket = new(20, 40, 200) }, Heads(), PhotoHeads.FindMarks(Heads()));
+        var r = pc.Paint(PhotoCharacter.CherryOutfit + "/cherry_0000", new RgbaImage(200, 200, px, premultiplied: false));
+        Assert.Equal((200, 200), (r.Width, r.Height)); int o = (190 * 200 + 20) * 4, q = (190 * 200 + 180) * 4;
+        Assert.True(r.Pixels[o + 2] > r.Pixels[o] + 80); Assert.Equal((220, 197, 25), ((int)r.Pixels[q], (int)r.Pixels[q + 1], (int)r.Pixels[q + 2]));
+    }
+
+    [SampleFact]
+    public void Tous_les_reperes_de_Cherry_sont_des_images_du_jeu()
+    {
+        var names = NewCharacterBuilder.Textures(Bigfile.ParseRaw(Samples.VanillaRaw()), "characters/sor4_playables/chrsor4cherry", PhotoCharacter.CherryOutfit).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var extra = PhotoCharacter.CherryMarks.Keys.Where(k => !names.Contains(k)).ToList(); Assert.True(extra.Count == 0, "inutilisées : " + string.Join(" ", extra));
+        var missing = names.Where(n => !n.Contains("/fx", StringComparison.OrdinalIgnoreCase) && !n.Contains("/guitare", StringComparison.OrdinalIgnoreCase) && !PhotoCharacter.CherryMarks.ContainsKey(n)).ToList(); Assert.True(missing.Count == 0, missing.Count + " sans repère : " + string.Join(" ", missing.Take(60)));
+    }
+
+    [SampleFact]
+    public void Tous_les_reperes_de_Floyd_sont_des_images_du_jeu_et_ses_bras_restent_en_metal()
+    {
+        var names = NewCharacterBuilder.Textures(Bigfile.ParseRaw(Samples.VanillaRaw()), "characters/sor4_playables/chrsor4floyd", PhotoCharacter.FloydOutfit).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var extra = PhotoCharacter.FloydMarks.Keys.Where(k => !names.Contains(k)).ToList(); Assert.True(extra.Count == 0, "inutilisées : " + string.Join(" ", extra));
+        Assert.DoesNotContain(PhotoCharacter.FloydMarks.Keys, k => k.Contains("/arm", StringComparison.OrdinalIgnoreCase));
+        var missing = names.Where(n => !n.Contains("/fx", StringComparison.OrdinalIgnoreCase) && !n.Contains("/arm", StringComparison.OrdinalIgnoreCase) && !PhotoCharacter.FloydMarks.ContainsKey(n)).ToList(); Assert.True(missing.Count == 0, missing.Count + " sans repère : " + string.Join(" ", missing.Take(60)));
+    }
+
+    [SampleFact]
+    public void Tous_les_reperes_de_Shiva_sont_des_images_du_jeu()
+    {
+        var names = NewCharacterBuilder.Textures(Bigfile.ParseRaw(Samples.VanillaRaw()), "characters/sor4_playables/chrsor4shiva", PhotoCharacter.ShivaOutfit).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var extra = PhotoCharacter.ShivaMarks.Keys.Where(k => !names.Contains(k)).ToList(); Assert.True(extra.Count == 0, "inutilisées : " + string.Join(" ", extra));
+        var missing = names.Where(n => !n.Contains("/fx", StringComparison.OrdinalIgnoreCase) && !PhotoCharacter.ShivaMarks.ContainsKey(n)).ToList(); Assert.True(missing.Count == 0, missing.Count + " sans repère : " + string.Join(" ", missing.Take(60)));
+    }
+
+    [SampleFact]
+    public void Tous_les_reperes_d_Adam_sont_des_images_du_jeu()
+    {
+        var names = NewCharacterBuilder.Textures(Bigfile.ParseRaw(Samples.VanillaRaw()), "characters/sor4_playables/chrsor4adam", PhotoCharacter.AdamOutfit).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var extra = PhotoCharacter.AdamMarks.Keys.Where(k => !names.Contains(k)).ToList(); Assert.True(extra.Count == 0, "inutilisées : " + string.Join(" ", extra));
+        var missing = names.Where(n => !n.Contains("/fx", StringComparison.OrdinalIgnoreCase) && !n.Contains("/sword", StringComparison.OrdinalIgnoreCase) && !PhotoCharacter.AdamMarks.ContainsKey(n)).ToList(); Assert.True(missing.Count == 0, missing.Count + " sans repère : " + string.Join(" ", missing.Take(40)));
     }
 
     [SampleFact]

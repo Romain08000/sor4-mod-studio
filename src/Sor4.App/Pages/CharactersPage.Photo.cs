@@ -14,14 +14,11 @@ using Path = System.IO.Path;
 
 namespace Sor4.App.Pages;
 
-/// <summary>Étape ⑤ : un personnage en plus d'après une photo. Le corps et les coups sont ceux d'Axel ou de Blaze (SOR4).</summary>
+/// <summary>Étape ⑤ : un personnage en plus d'après une photo. Le corps et les coups sont ceux d'un personnage du jeu, au choix (<see cref="PhotoBody"/>).</summary>
 public sealed partial class CharactersPage
 {
     private const double PhotoViewHeight = 460;
     private const int PhotoMaxSide = 2000;
-    private static string[] ColorNames(bool woman) => woman ? new[] { "Peau", "Cheveux", "Veste", "Haut, jupe et bottes", "Côtés des bottes" } : new[] { "Peau", "Cheveux", "Veste", "Tee-shirt et chaussures", "Pantalon" };
-    private static string Body(PhotoDraft d) => d.Woman ? PhotoCharacter.BlazeOutfit : PhotoCharacter.BodyOutfit;
-    private static string FirstPose(PhotoDraft d) => Body(d) + (d.Woman ? "/blaze_0000" : "/axel_anim0000");
 
     /// <summary>Travail en cours, gardé quand on change de page : les têtes demandent plusieurs minutes.</summary>
     private sealed class PhotoDraft
@@ -29,8 +26,8 @@ public sealed partial class CharactersPage
         public RgbaImage? Photo; public double X, Y, Side; public PhotoColors Colors = PhotoColors.Default;
         /// <summary>Personnage déjà créé dont on change les couleurs ; null pendant une création.</summary>
         public NewCharacter? Edited;
-        public bool Woman, Glasses; public string Age = "30", Hair = "", Name = ""; public int Beard;
-        public Dictionary<HeadView, RgbaImage> Heads = new(); public List<RgbaImage> Poses = new(); public double Health = 100, Damage = 100; public bool Weapons = true;
+        public PhotoBody Body = PhotoBody.All[0]; public bool Glasses; public string Age = "30", Hair = "", Name = ""; public int Beard;
+        public Dictionary<HeadView, RgbaImage> Heads = new(); public List<RgbaImage> Poses = new(); public double Health = 100, Damage = 100; public bool Weapons = true, Holds;
     }
     private static readonly (string Label, string Prompt)[] Beards =
         { ("Aucune", ""), ("Barbe courte", "barbe courte"), ("Barbe longue", "barbe longue et fournie"), ("Moustache", "moustache, joues et menton lisses"), ("Bouc", "bouc au menton, joues lisses") };
@@ -54,13 +51,13 @@ public sealed partial class CharactersPage
         if (d.Edited != null) { BuildColorEdit(d, root); return; }
         root.Children.Add(Ui.Sub("⑤ Ou un personnage en plus, d'après une photo 📷"));
         root.Children.Add(Ui.Muted("De la photo viennent le visage, les cheveux, la barbe et les couleurs, redessinés dans le style du jeu. " +
-            "La carrure, la forme des vêtements, les coups et les animations sont ceux d'Axel ou de Blaze (SOR4) : une robe ou un manteau long n'est pas reproduit. Axel et Blaze, eux, ne changent pas."));
-        var body = new ComboBox { Width = 260, ItemsSource = new[] { "Homme, avec le corps d'Axel", "Femme, avec le corps de Blaze" }, SelectedIndex = d.Woman ? 1 : 0 };
+            "La carrure, la forme des vêtements, les coups et les animations sont ceux du personnage du jeu choisi ici : prenez le plus proche de la personne. Une robe ou un manteau long n'est pas reproduit. Le personnage du jeu, lui, ne change pas."));
+        var body = new ComboBox { Width = 260, ItemsSource = PhotoBody.All.Select(b => b.Label).ToList(), SelectedIndex = PhotoBody.All.ToList().IndexOf(d.Body) };
         AutomationProperties.SetName(body, "Corps du personnage photo");
-        body.SelectionChanged += async (_, _) => { d.Woman = body.SelectedIndex == 1; if (d.Woman && d.Colors.Trousers == PhotoColors.Default.Trousers) d.Colors = d.Colors with { Trousers = d.Colors.Shirt }; d.Poses.Clear(); BuildPhoto(); await RefreshPosesAsync(); };
+        body.SelectionChanged += async (_, _) => { if (body.SelectedIndex < 0) return; d.Body = PhotoBody.All[body.SelectedIndex]; d.Colors = d.Photo is { } ph ? PhotoColors.Guess(ph, d.X, d.Y, d.Side, d.Body) with { Skin = d.Colors.Skin, Hair = d.Colors.Hair } : d.Body.Adapt(d.Colors); d.Poses.Clear(); BuildPhoto(); await RefreshPosesAsync(); };
         root.Children.Add(Ui.Row(Label("Personne"), body));
-        if (d.Woman) root.Children.Add(Ui.Muted("Les longs cheveux de Blaze restent dans le dos, à la couleur de la photo, même si la personne a les cheveux courts."));
-        if (!_sources.ContainsKey(Body(_draft))) { root.Children.Add(Ui.Muted($"⚠️ {(d.Woman ? "Blaze" : "Axel")} (SOR4) est introuvable dans les fichiers du jeu : cette étape a besoin de lui.")); return; }
+        if (d.Body.Note is { } note) root.Children.Add(Ui.Muted(note));
+        if (!_sources.ContainsKey(_draft.Body.Outfit)) { root.Children.Add(Ui.Muted($"⚠️ {d.Body.Name} (SOR4) est introuvable dans les fichiers du jeu : cette étape a besoin de lui.")); return; }
         root.Children.Add(Ui.Row(Ui.Button(d.Photo == null ? "📷 Choisir une photo…" : "📷 Changer de photo…", (_, _) => ChoosePhoto(), big: d.Photo == null)));
         root.Children.Add(Ui.Muted("Une photo nette, le visage de face ou de trois quarts, bien éclairé. Demandez son accord à la personne."));
         if (d.Photo == null) return;
@@ -108,13 +105,20 @@ public sealed partial class CharactersPage
         var ht = Ui.Text("", 14); var dt = Ui.Text("", 14);
         var health = HSlider(NewCharacter.MinHealth, NewCharacter.MaxHealth, d.Health); health.IsSnapToTickEnabled = true; health.TickFrequency = 5;
         var damage = HSlider(NewCharacter.MinDamage * 100, NewCharacter.MaxDamage * 100, d.Damage); damage.IsSnapToTickEnabled = true; damage.TickFrequency = 5;
-        void Texts() { d.Health = health.Value; d.Damage = damage.Value; ht.Text = $"Vie : {d.Health:0} (la plupart des personnages du jeu ont 100)"; dt.Text = $"Force de ses coups : {d.Damage:0} % de ceux {(d.Woman ? "de Blaze" : "d'Axel")}"; }
+        void Texts() { d.Health = health.Value; d.Damage = damage.Value; ht.Text = $"Vie : {d.Health:0} (la plupart des personnages du jeu ont 100)"; dt.Text = $"Force de ses coups : {d.Damage:0} % de ceux {d.Body.Of}"; }
         health.ValueChanged += (_, _) => Texts(); damage.ValueChanged += (_, _) => Texts(); Texts();
         root.Children.Add(Ui.Row(Label("Nom"), name));
         root.Children.Add(ht); root.Children.Add(health); root.Children.Add(dt); root.Children.Add(damage);
         var weapons = new CheckBox { Content = "🗡️ Peut ramasser les armes", FontSize = 14, IsChecked = d.Weapons, Margin = new Thickness(0, 4, 0, 8), Foreground = Brushes.White };
         weapons.Checked += (_, _) => d.Weapons = true; weapons.Unchecked += (_, _) => d.Weapons = false;
         root.Children.Add(weapons);
+        if (d.Body.Outfit == PhotoCharacter.ShivaOutfit)
+        {
+            var holds = new CheckBox { Content = HoldText, FontSize = 14, IsChecked = d.Holds, IsEnabled = d.Weapons, Margin = new Thickness(0, 0, 0, 8), Foreground = Brushes.White };
+            holds.Checked += (_, _) => d.Holds = true; holds.Unchecked += (_, _) => d.Holds = false;
+            weapons.Checked += (_, _) => holds.IsEnabled = true; weapons.Unchecked += (_, _) => holds.IsEnabled = false;
+            root.Children.Add(holds);
+        }
         root.Children.Add(Ui.Row(Ui.Button("🌟 Créer ce personnage d'après la photo", async (_, _) => await CreateFromPhotoAsync(), big: true)));
     }
 
@@ -133,7 +137,7 @@ public sealed partial class CharactersPage
         { MainWindow.ShowWarning("Cette photo ne peut pas être lue 😕\n\nEnregistrez-la en JPG ou en PNG, puis réessayez.\n\n" + ex.Message); return; }
         var p = _draft.Photo; _draft.Side = Math.Min(p.Width, p.Height) * .4; _draft.X = (p.Width - _draft.Side) / 2; _draft.Y = p.Height * .08;
         _draft.Heads = new(); _draft.Poses.Clear(); _pipette = -1;
-        _draft.Colors = PhotoColors.Guess(p, _draft.X, _draft.Y, _draft.Side, _draft.Woman);
+        _draft.Colors = PhotoColors.Guess(p, _draft.X, _draft.Y, _draft.Side, _draft.Body);
         BuildPhoto();
     }
 
@@ -191,7 +195,7 @@ public sealed partial class CharactersPage
             if (from == null) return;
             from = null; canvas.ReleaseMouseCapture();
             // Têtes déjà dessinées : les couleurs corrigées à la main restent.
-            if (d.Heads.Count == 0) { d.Colors = PhotoColors.Guess(photo, d.X, d.Y, d.Side, d.Woman); FillSwatches(swatches); }
+            if (d.Heads.Count == 0) { d.Colors = PhotoColors.Guess(photo, d.X, d.Y, d.Side, d.Body); FillSwatches(swatches); }
         };
         return canvas;
     }
@@ -201,8 +205,8 @@ public sealed partial class CharactersPage
 
     private void FillSwatches(StackPanel root)
     {
-        root.Children.Clear(); var panel = new WrapPanel(); root.Children.Add(panel); var names = ColorNames(_draft.Woman);
-        for (int i = 0; i < names.Length; i++)
+        root.Children.Clear(); var panel = new WrapPanel(); root.Children.Add(panel); var names = _draft.Body.Parts;
+        for (int i = 0; i < names.Count; i++)
         {
             int n = i; var c = Get(_draft.Colors, i); var label = new StackPanel { Orientation = Orientation.Horizontal };
             label.Children.Add(new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B)), BorderBrush = Brushes.White, BorderThickness = new Thickness(2), Margin = new Thickness(0, 0, 8, 0) });
@@ -229,7 +233,7 @@ public sealed partial class CharactersPage
         var d = _draft;
         if (!int.TryParse(d.Age.Trim(), out int age) || age is < 18 or > 110) { MainWindow.ShowInfo("Indiquez l'âge de la personne, entre 18 et 110 ans."); return null; }
         if (d.Hair.Trim().Length == 0) { MainWindow.ShowInfo("Décrivez d'abord les cheveux, par exemple « cheveux bruns courts » ou « crâne rasé »."); return null; }
-        return new PhotoPerson($"{(d.Woman ? "une femme" : "un homme")} de {age} ans", d.Hair, Beards[d.Beard].Prompt, d.Glasses);
+        return new PhotoPerson($"{(d.Body.Woman ? "une femme" : "un homme")} de {age} ans", d.Hair, Beards[d.Beard].Prompt, d.Glasses);
     }
 
     /// <summary>Dessine toutes les têtes, ou une seule. « Trois quarts » sert de modèle aux autres : la refaire refait tout.</summary>
@@ -272,9 +276,9 @@ public sealed partial class CharactersPage
         int turn = ++_posesTurn; await Task.Delay(200); if (turn != _posesTurn || d != _draft) return;
         try
         {
-            var poses = await Task.Run(() => { var painter = Painter(d); return (d.Woman ? new[] { "0000", "0066", "0262", "0248", "0293" } : new[] { "0000", "0046", "0252", "0468", "0538" }).AsParallel().AsOrdered().Select(n =>
+            var poses = await Task.Run(() => { var painter = Painter(d); return d.Body.Previews.AsParallel().AsOrdered().Select(n =>
             {
-                string t = Body(d) + (d.Woman ? "/blaze_" : "/axel_anim") + n; var img = CharacterLook.ReadImage(studio.Game.DataDir, t);
+                string t = d.Body.Texture(n); var img = CharacterLook.ReadImage(studio.Game.DataDir, t);
                 return img == null ? null : painter.Paint(t, TextureCodec.Unpremultiply(img));
             }).OfType<RgbaImage>().ToList(); });
             if (turn != _posesTurn || d != _draft) return;
@@ -310,14 +314,14 @@ public sealed partial class CharactersPage
         try { save = PhotoSave.Read(Services.Studio!.CharacterDir(c.Id)); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { Services.Log("Couleurs du personnage : " + ex); MainWindow.ShowWarning($"Les têtes de « {c.Name} » ne peuvent pas être relues. Recréez-le d'après sa photo."); return; }
         if (_draft.Edited == null) _kept = _draft;
-        _draft = new PhotoDraft { Edited = c, Name = c.Name, Woman = c.Outfit == PhotoCharacter.BlazeOutfit, Colors = save.Colors, Heads = new(save.Heads), Health = c.Health, Damage = c.Damage * 100 };
+        _draft = new PhotoDraft { Edited = c, Name = c.Name, Body = PhotoBody.ByOutfit(c.Outfit), Colors = save.Colors, Heads = new(save.Heads), Health = c.Health, Damage = c.Damage * 100 };
         _pipette = -1; BuildPhoto(); _photoRoot!.BringIntoView(); await RefreshPosesAsync();
     }
 
     private async Task CreateFromPhotoAsync()
     {
         var studio = Services.Studio; var d = _draft;
-        if (studio == null || !_sources.TryGetValue(Body(_draft), out var source)) return;
+        if (studio == null || !_sources.TryGetValue(_draft.Body.Outfit, out var source)) return;
         string game = NewCharacter.GameName(d.Name);
         if (game.Length == 0) { MainWindow.ShowInfo("Donnez d'abord un nom à votre personnage (lettres ou chiffres)."); return; }
         var old = d.Edited ?? studio.State.Characters.FirstOrDefault(c => NewCharacter.GameName(c.Name) == game);
@@ -326,8 +330,8 @@ public sealed partial class CharactersPage
         { MainWindow.ShowInfo($"Il y a déjà {NewCharactersTweak.Max} personnages en plus dans le jeu. Retirez-en un d'abord."); return; }
         var c = new NewCharacter
         {
-            Id = "p" + Guid.NewGuid().ToString("N")[..10], Name = d.Name.Trim(), Source = source.Character, Outfit = Body(_draft),
-            Health = d.Health, Damage = d.Damage / 100, CanPickupWeapons = d.Edited?.CanPickupWeapons ?? d.Weapons,
+            Id = "p" + Guid.NewGuid().ToString("N")[..10], Name = d.Name.Trim(), Source = source.Character, Outfit = _draft.Body.Outfit,
+            Health = d.Health, Damage = d.Damage / 100, CanPickupWeapons = d.Edited?.CanPickupWeapons ?? d.Weapons, HoldsWeapons = d.Edited?.HoldsWeapons ?? d.Holds,
         };
         int images = 0;
         bool ok = await MainWindow.Instance.RunBusy($"{(d.Edited != null ? "Nouvelles couleurs" : "Création")} de {c.Name}… (ses images sont préparées une à une)", p => Task.Run(() =>
@@ -337,7 +341,7 @@ public sealed partial class CharactersPage
             {
                 var painter = Painter(d);
                 images = NewCharacterBuilder.ExportImages(studio.Game.DataDir, NewCharacterBuilder.Textures(studio.LoadBase(), c.Source, c.Outfit), dir, Array.Empty<RecolorRule>(), p, paintNamed: painter.Paint);
-                var pose = TextureCodec.DecodePng(File.ReadAllBytes(NewCharacterBuilder.ImageFile(dir, FirstPose(d))));
+                var pose = TextureCodec.DecodePng(File.ReadAllBytes(NewCharacterBuilder.ImageFile(dir, d.Body.FirstPose)));
                 NewCharacterBuilder.DrawGui(dir, pose, new Hsv(ColorMath.FromRgb(d.Colors.Jacket.R, d.Colors.Jacket.G, d.Colors.Jacket.B).H + 180 is var h && h >= 360 ? h - 360 : h, 0.6, 0.75));
                 new PhotoSave(d.Colors, d.Heads).Write(dir);
                 studio.AddCharacter(c, old?.Id);

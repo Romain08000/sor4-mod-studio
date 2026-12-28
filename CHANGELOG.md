@@ -5,6 +5,21 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.3.11] - 2026-12-28
+
+### Ajouté
+- 📷 **Quatre corps de plus pour créer un personnage d'après une photo** (page Personnages, étape ⑤) : **Adam, Floyd et Shiva** pour un homme, **Cherry** pour une femme, dans leur tenue de SOR4. Ils s'ajoutent à Axel et Blaze.
+- Les bras mécaniques de Floyd restent en métal, et la guitare de Cherry garde sa couleur.
+- ✊ **Personnage créé à partir de Shiva** : une case choisit s'il lance l'arme dès qu'il la ramasse, comme Shiva, ou s'il la garde en main pour frapper. Elle se change à la création et après. Le Shiva du jeu ne change pas.
+- Pour ces quatre corps aussi, les couleurs (peau comprise) et la case « Peut ramasser les armes » se changent après la création.
+
+### Corrigé
+- Changer les couleurs d'un personnage créé le déplaçait en fin de liste, à l'écran de sélection aussi : une partie commencée pouvait reprendre avec un autre personnage. Il garde maintenant sa place.
+
+### À savoir
+- L'arme gardée en main par un personnage créé à partir de Shiva n'est pas encore bien calée dans sa main.
+- Sur les quelques poses où la tête de Shiva est cachée, sa longue chevelure reste, à la couleur de la photo.
+
 ## [0.3.10] - 2026-12-27
 
 ### Ajouté
