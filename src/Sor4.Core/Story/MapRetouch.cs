@@ -161,15 +161,6 @@ public static class MapRetouch
         return new RgbaImage(w, h, px, window.Premultiplied);
     }
 
-    /// <summary>Partie de la carte repeinte pour un raccord : toute la hauteur, à l'échelle des tronçons de <see cref="SectionMap"/>.</summary>
-    public static PxZone SeamWindow(int join, int width, int height)
-    {
-        int w = Math.Min(width, (int)Math.Round(SectionMap.SeamWindow * height / (double)SeamHeight));
-        return new PxZone(Math.Clamp(join - w / 2, 0, width - w), 0, w, height);
-    }
-    public const int SeamHeight = 880;
-    /// <summary>Demi-largeur de la bande refaite à chaque essai (à l'échelle des tronçons) : l'IA locale rend la même image pour la même esquisse.</summary>
-    public static readonly int[] SeamHalves = { 176, 208, 144, 232 };
     const int MaxLineShift = 90;
 
     /// <summary>
@@ -177,12 +168,20 @@ public static class MapRetouch
     /// (rails, bas du mur, enseignes) glissent de leur hauteur à gauche vers leur hauteur à droite, et les deux côtés se rejoignent
     /// le long de la coupe la moins visible. Recopier un morceau décalé laissait une coupure à chaque bord (essai du 27/12/2026).
     /// </summary>
-    public static RgbaImage SeamSketch(RgbaImage img, int center, int half)
+    /// <remarks><paramref name="soft"/> : demi-largeur d'un passage progressif au lieu de la coupe, quand l'IA repeint ensuite toute la zone (sinon la lumière change d'un coup au sol).</remarks>
+    public static RgbaImage SeamSketch(RgbaImage img, int center, int half, int soft = 0)
     {
         int w = img.Width, h = img.Height, x0 = Math.Max(24, center - half), x1 = Math.Min(w - 25, center + half), n = x1 - x0 + 1;
         var src = img.Pixels; var px = (byte[])src.Clone();
         var (ls, rs) = MatchRows(RowProfile(img, Math.Max(0, x0 - 90), x0 - 1), RowProfile(img, x1 + 1, Math.Min(w - 1, x1 + 90)));
         var a = new double[n * h * 3]; var b = new double[n * h * 3];
+        // Passage progressif : loin des bords, chaque côté devient sa teinte moyenne ligne par ligne. Un miroir y dessinait des V et des visages (essai du 28/12/2026).
+        var ml = soft > 0 ? RowMean(img, Math.Max(0, x0 - 160), x0 - 1) : null; var mr = soft > 0 ? RowMean(img, x1 + 1, Math.Min(w - 1, x1 + 160)) : null;
+        static double Mix(double v, double[] mean, int h, double y, int c, int d)
+        {
+            int y0 = Math.Clamp((int)y, 0, h - 1), y1 = Math.Min(h - 1, y0 + 1); double f = Math.Clamp(y - y0, 0, 1), q = Math.Clamp(d / 70.0, 0, 1);
+            return v * (1 - q) + (mean[y0 * 3 + c] * (1 - f) + mean[y1 * 3 + c] * f) * q;
+        }
         for (int k = 0; k < n; k++)
         {
             double t = (k + 1) / (double)(n + 1); t = t * t * (3 - 2 * t);
@@ -193,16 +192,26 @@ public static class MapRetouch
                 double y0 = (1 - t) * ls[p] + t * rs[p], y1 = (1 - t) * ls[p + 1] + t * rs[p + 1], f = y1 > y0 ? Math.Clamp((y - y0) / (y1 - y0), 0, 1) : 0;
                 double yl = ls[p] + f * (ls[p + 1] - ls[p]), yr = rs[p] + f * (rs[p + 1] - rs[p]);
                 for (int c = 0; c < 3; c++) { a[(y * n + k) * 3 + c] = Row(src, w, h, xl, yl, c); b[(y * n + k) * 3 + c] = Row(src, w, h, xr, yr, c); }
+                if (ml != null && mr != null)
+                    for (int c = 0; c < 3; c++) { int i = (y * n + k) * 3 + c; a[i] = Mix(a[i], ml, h, yl, c, k); b[i] = Mix(b[i], mr, h, yr, c, n - 1 - k); }
             }
         }
         var cut = Cut(a, b, n, h);
         for (int y = 0; y < h; y++)
             for (int k = 0; k < n; k++)
             {
-                double m = Math.Clamp((k - cut[y]) / 12.0 + 0.5, 0, 1); int i = (y * n + k) * 3, o = (y * w + x0 + k) * 4;
+                double m = soft > 0 ? Math.Clamp((k - n / 2) / (2.0 * soft) + 0.5, 0, 1) : Math.Clamp((k - cut[y]) / 12.0 + 0.5, 0, 1); if (soft > 0) m = m * m * (3 - 2 * m); int i = (y * n + k) * 3, o = (y * w + x0 + k) * 4;
                 for (int c = 0; c < 3; c++) px[o + c] = (byte)Math.Clamp(Math.Round(a[i + c] * (1 - m) + b[i + c] * m), 0, 255);
             }
         return new RgbaImage(w, h, px, img.Premultiplied);
+    }
+
+    /// <summary>Teinte moyenne de chaque ligne entre deux colonnes.</summary>
+    static double[] RowMean(RgbaImage img, int xa, int xb)
+    {
+        var o = new double[img.Height * 3];
+        for (int y = 0; y < img.Height; y++) for (int x = xa; x <= xb; x++) for (int c = 0; c < 3; c++) o[y * 3 + c] += img.Pixels[(y * img.Width + x) * 4 + c] / (double)(xb - xa + 1);
+        return o;
     }
 
     static double Row(byte[] s, int w, int h, int x, double y, int c)
@@ -250,7 +259,7 @@ public static class MapRetouch
     }
 
     /// <summary>Coupe de haut en bas où les deux côtés se ressemblent le plus (moitié centrale de la bande).</summary>
-    static int[] Cut(double[] a, double[] b, int n, int h)
+    internal static int[] Cut(double[] a, double[] b, int n, int h)
     {
         int lo = n / 4, hi = n - 1 - n / 4; var e = new double[h, n];
         for (int y = 0; y < h; y++)
@@ -263,48 +272,6 @@ public static class MapRetouch
         var cut = new int[h]; cut[h - 1] = Enumerable.Range(lo, hi - lo + 1).MinBy(k => e[h - 1, k]);
         for (int y = h - 2; y >= 0; y--) { int p = cut[y + 1]; cut[y] = Enumerable.Range(Math.Max(lo, p - 1), Math.Min(hi, p + 1) - Math.Max(lo, p - 1) + 1).MinBy(k => e[y, k]); }
         return cut;
-    }
-
-    public static string SeamPrompt(bool byReference) =>
-        (byReference ? "Redessine l'image 0 à l'identique : même cadrage, mêmes objets aux mêmes places, mêmes couleurs. " : "") +
-        "Le décor de gauche et celui de droite se prolongent et se rejoignent au milieu : mêmes murs, mêmes matières, même lumière, aussi détaillés que de chaque côté. " +
-        "Vue strictement de face. Éclairage uniforme. Lieu désert. Illustration peinte à la main, contours nets, finition de jeu vidéo.";
-
-    /// <summary>Mur de <paramref name="wall"/> au-dessus de la ligne du sol, sol de <paramref name="floor"/> en dessous (fondu de 16 px).</summary>
-    public static RgbaImage WallOver(RgbaImage wall, RgbaImage floor, int floorY)
-    {
-        var px = (byte[])wall.Pixels.Clone();
-        for (int y = Math.Max(0, floorY - 8); y < wall.Height; y++)
-        {
-            double k = Math.Clamp((y - floorY + 8) / 16.0, 0, 1);
-            for (int i = y * wall.Width * 4, end = i + wall.Width * 4; i < end; i++) px[i] = (byte)Math.Round(wall.Pixels[i] * (1 - k) + floor.Pixels[i] * k);
-        }
-        return new RgbaImage(wall.Width, wall.Height, px, wall.Premultiplied);
-    }
-
-    /// <summary>Masque d'un raccord limité au mur (et au fondu avec le sol).</summary>
-    public static RgbaImage WallMask(RgbaImage mask, int floorY)
-    {
-        var px = (byte[])mask.Pixels.Clone();
-        for (int i = Math.Min(mask.Height, floorY + 8) * mask.Width * 4; i < px.Length; i++) if (i % 4 != 3) px[i] = 0;
-        return new RgbaImage(mask.Width, mask.Height, px, mask.Premultiplied);
-    }
-
-    /// <summary>Recolle un raccord repeint (à l'échelle des tronçons) dans une copie de la carte, avec le fondu habituel des raccords.</summary>
-    public static RgbaImage ApplySeam(RgbaImage map, PxZone win, RgbaImage patch, int center, int half)
-    {
-        double k = win.W / (double)patch.Width;
-        var p = ImageScale.Lanczos(patch, win.W, win.H);
-        var a = SectionMap.SeamAlpha(win.W, (int)Math.Round(center * k), (int)(half * k), (int)(SectionMap.SeamFeather * k));
-        var px = (byte[])map.Pixels.Clone();
-        for (int y = 0; y < win.H; y++)
-            for (int x = 0; x < win.W; x++)
-            {
-                if (a[x] <= 0) continue;
-                int s = (y * win.W + x) * 4, d = ((win.Y + y) * map.Width + win.X + x) * 4;
-                for (int c = 0; c < 3; c++) px[d + c] = (byte)Math.Round(px[d + c] * (1 - a[x]) + p.Pixels[s + c] * a[x]);
-            }
-        return new RgbaImage(map.Width, map.Height, px, map.Premultiplied);
     }
 
     /// <summary>Remet dans la carte (modifiée sur place) un morceau gardé avant une retouche.</summary>

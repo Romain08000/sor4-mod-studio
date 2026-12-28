@@ -83,7 +83,83 @@ public sealed partial class VisualLevelEditor
         AutomationProperties.SetName(go, "Proposer la retouche");
         _side.Children.Add(go);
         _side.Children.Add(Note("Vous verrez l'avant et l'après : l'image ne change que si vous acceptez."));
+        BuildAllSeams(Note);
         _side.Children.Add(Note("Un décor ajouté est peint : on ne peut ni le casser ni le ramasser. Pour cela, quittez la retouche et utilisez les compteurs 📦 et 🔪 de l'étape."));
+    }
+
+    /// <summary>IA qui peuvent refaire tous les raccords : Cloudflare et l'IA du PC, si elles sont réglées. Le choix habituel vient en premier.</summary>
+    static List<(string Label, Sor4.Core.Ai.AiSettings Ai)> SeamAis()
+    {
+        var list = new List<(string, Sor4.Core.Ai.AiSettings)>(); var state = Services.Studio!.State.Ai;
+        foreach (var (label, provider) in new[] { ("🆓 Cloudflare", Sor4.Core.Ai.AiSettings.Cloudflare), ("🖥️ IA de votre PC", Sor4.Core.Ai.AiSettings.Local) })
+        {
+            var s = state.Clone(); s.ImageProvider = provider;
+            if (new Sor4.Core.Ai.AiClient(Services.Http, s, AiKeyStore.Load()).CanFollowReference) list.Add((label, s));
+        }
+        string usual = state.For(Sor4.Core.Ai.AiJob.Long).ImageProvider;
+        return list.OrderBy(x => x.Item2.ImageProvider == usual ? 0 : 1).ToList();
+    }
+
+    /// <summary>« Refaire tous les raccords » : une seule demande pour toute la carte, avec l'IA choisie ici.</summary>
+    void BuildAllSeams(Func<string, UIElement> note)
+    {
+        int joins = ImageJoins().Count;
+        if (joins == 0) return;
+        _side.Children.Add(new Border { Height = 14 });
+        _side.Children.Add(Ui.Text("🧵 Tous les raccords", 16, FontWeights.Bold));
+        var ais = SeamAis();
+        if (ais.Count == 0) { _side.Children.Add(note("Demande Cloudflare ou l'IA de votre PC (Réglages ➜ 🤖 Intelligence artificielle).")); return; }
+        _side.Children.Add(note($"Repeint les {joins + 1} images d'après la carte actuelle : un pilier couvre chaque rencontre et le sol se prolonge d'un côté à l'autre. Le décor reste le même, avec de petites différences de détail."));
+        var pick = new ComboBox { Margin = new Thickness(0, 4, 0, 4) };
+        foreach (var (label, ai) in ais) pick.Items.Add(new ComboBoxItem { Content = label, Tag = ai });
+        AutomationProperties.SetName(pick, "IA pour tous les raccords");
+        var cost = (TextBlock)note("");
+        void Upd() => cost.Text = ((Sor4.Core.Ai.AiSettings)((ComboBoxItem)pick.SelectedItem).Tag).ImageProvider == Sor4.Core.Ai.AiSettings.Cloudflare
+            ? $"Environ {Sor4.Core.Ai.AiClient.CloudflareRefitNeurons(joins + 1, _s.SectionPx, _image.Height):N0} neurones, sur 10 000 gratuits par jour. La carte part sur Internet."
+            : "Sur votre carte graphique : rien ne part sur Internet.";
+        pick.SelectionChanged += (_, _) => Upd(); pick.SelectedIndex = 0;
+        _side.Children.Add(pick); _side.Children.Add(cost);
+        var go = Ui.Button("🧵 Refaire tous les raccords", async (_, _) => await RefitAllAsync((Sor4.Core.Ai.AiSettings)((ComboBoxItem)pick.SelectedItem).Tag, p => Task.FromResult(WholeCompare.Ask(this, _image, p.Map))));
+        AutomationProperties.SetName(go, "Refaire tous les raccords");
+        _side.Children.Add(go);
+    }
+
+    /// <summary>Repeint la carte entière, la montre à côté de l'ancienne, et ne la remplace que si la réponse est « accepter ».</summary>
+    async Task RefitAllAsync(Sor4.Core.Ai.AiSettings ai, Func<RetouchProposal, Task<Answer>> ask)
+    {
+        while (_work == null)
+        {
+            RetouchProposal? made = null;
+            _work = new CancellationTokenSource();
+            _busyText.Text = "✨ Préparation des raccords…"; _busyVeil.Visibility = Visibility.Visible;
+            try
+            {
+                var painter = new MapPainter(new Sor4.Core.Ai.AiClient(Services.Http, ai, AiKeyStore.Load()), t => Dispatcher.Invoke(() => _busyText.Text = t), Services.Log);
+                Services.Log($"Tous les raccords : {ImageJoins().Count}, avec {ai.ImageProvider}.");
+                string scene = _s.Prompt ?? _s.Place ?? "", style = Services.Studio!.State.Ai.CustomImageStyle ?? "";
+                var map = await painter.RefitAsync(_image, _s.SectionPx, scene, style, _image.Height - _s.FloorTopPx, ct: _work.Token);
+                made = new(map, new PxZone(0, 0, map.Width, map.Height));
+            }
+            catch (OperationCanceledException) when (_work.IsCancellationRequested) { return; }
+            catch (Exception ex)
+            {
+                Services.Log("Tous les raccords — échec : " + ex);
+                MainWindow.ShowWarning("Les raccords n'ont pas été refaits 😕 L'image n'a pas changé.\n\n" + ex.Message);
+                return;
+            }
+            finally { _busyVeil.Visibility = Visibility.Collapsed; _work.Dispose(); _work = null; }
+
+            var answer = await ask(made);
+            Services.Log($"Tous les raccords : {answer switch { Answer.Accept => "acceptés", Answer.Retry => "relancés", _ => "refusés" }}.");
+            if (answer == Answer.Retry) continue;
+            if (answer == Answer.Accept)
+            {
+                _undo.Push((_s.Clone(), made.Window, MapRetouch.Crop(_image, made.Window)));
+                _image = made.Map; _zone = null;
+                BuildPicture(); Redraw();
+            }
+            return;
+        }
     }
 
     void DrawRetouch()
@@ -224,8 +300,75 @@ public sealed partial class VisualLevelEditor
         {
             await ProposeAsync(p => { RetouchCompare.Save(_image, p, _request, System.IO.Path.Combine(dir, "retouche_4_raccord.png")); return Task.FromResult(Answer.Refuse); });
             log.Add("Raccord 1 trouvé d'après la phrase : " + (_zone != null ? "oui" : "⚠️ NON"));
+            var ais = SeamAis();
+            log.Add("IA proposées pour tous les raccords : " + string.Join(", ", ais.Select(a => a.Label)));
+            if (ais.FirstOrDefault(a => a.Ai.ImageProvider == Sor4.Core.Ai.AiSettings.Local).Ai is { } pc)
+            {
+                var old = _image; int steps = _undo.Count;
+                RetouchProposal? shown = null;
+                await RefitAllAsync(pc, p => { shown = p; return Task.FromResult(Answer.Accept); });
+                log.Add("Tous les raccords acceptés, carte changée, même taille : " + (shown != null && !ReferenceEquals(old, _image) && old.Width == _image.Width && old.Height == _image.Height ? "oui" : "⚠️ NON"));
+                if (shown != null) WholeCompare.Save(old, shown.Map, System.IO.Path.Combine(dir, "raccords_comparaison.png"));
+                await snap("raccords_acceptes");
+                Undo();
+                log.Add("Raccords annulés, image d'avant reprise : " + (_undo.Count == steps && _image.Pixels.AsSpan().SequenceEqual(old.Pixels) ? "oui" : "⚠️ NON"));
+            }
         }
         SetRetouch(false);
+    }
+
+    /// <summary>« Avant / après » de la carte entière : les deux cartes l'une sous l'autre, dans le même défilement.</summary>
+    private sealed class WholeCompare : Window
+    {
+        private Answer _answer = Answer.Refuse;
+
+        private WholeCompare(RgbaImage before, RgbaImage after)
+        {
+            Title = "SOR4 Mod Studio — Accepter ces raccords ?";
+            Background = Ui.Res("Fond"); Foreground = Ui.Res("Texte"); ShowInTaskbar = false;
+            WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            Width = SystemParameters.WorkArea.Width * 0.92; Height = Math.Min(980, SystemParameters.WorkArea.Height * 0.94);
+            double each = Math.Max(160, (Height - 250) / 2);
+            UIElement Line(string title, RgbaImage map)
+            {
+                var img = new Image { Source = LevelsPage.ToBitmap(map, 9200), Height = each, Width = each * map.Width / map.Height, Stretch = Stretch.Fill, HorizontalAlignment = HorizontalAlignment.Left };
+                RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+                AutomationProperties.SetName(img, title);
+                return Ui.Stack(Ui.Text(title, 15, FontWeights.Bold), img, new Border { Height = 8 });
+            }
+            var yes = Ui.Button("✅ Accepter", (_, _) => { _answer = Answer.Accept; Close(); }, big: true);
+            var again = Ui.Button("🔄 Relancer", (_, _) => { _answer = Answer.Retry; Close(); });
+            var no = Ui.Button("✖️ Refuser", (_, _) => { });
+            no.IsCancel = true;
+            AutomationProperties.SetName(yes, "Accepter les raccords"); AutomationProperties.SetName(again, "Relancer les raccords"); AutomationProperties.SetName(no, "Refuser les raccords");
+            var maps = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Visible, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = Ui.Stack(Line("Avant", before), Line("Après", after)) };
+            maps.PreviewMouseWheel += (_, e) => { maps.ScrollToHorizontalOffset(maps.HorizontalOffset - e.Delta * 2); e.Handled = true; };
+            var top = Ui.Stack(Ui.Text("Ces raccords vous conviennent-ils ?", 18, FontWeights.Bold), Ui.Muted("Faites défiler avec la molette. L'image ne change que si vous acceptez."));
+            var foot = Ui.Row(yes, again, no);
+            var root = new DockPanel { Margin = new Thickness(18) };
+            DockPanel.SetDock(top, Dock.Top); DockPanel.SetDock(foot, Dock.Bottom);
+            root.Children.Add(top); root.Children.Add(foot); root.Children.Add(maps);
+            Content = root;
+        }
+
+        /// <summary>Capture de contrôle, sans afficher la fenêtre.</summary>
+        public static void Save(RgbaImage before, RgbaImage after, string file)
+        {
+            var w = new WholeCompare(before, after); var root = (FrameworkElement)w.Content; w.Content = null;
+            var host = new Border { Background = Ui.Res("Fond"), Child = root, Width = w.Width, Height = w.Height };
+            System.Windows.Documents.TextElement.SetForeground(host, Ui.Res("Texte"));
+            host.Measure(new Size(w.Width, w.Height)); host.Arrange(new Rect(0, 0, w.Width, w.Height)); host.UpdateLayout();
+            var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)w.Width, (int)w.Height, 96, 96, PixelFormats.Pbgra32); bmp.Render(host);
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder(); enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+            using var f = System.IO.File.Create(file); enc.Save(f);
+        }
+
+        public static Answer Ask(Window owner, RgbaImage before, RgbaImage after)
+        {
+            var w = new WholeCompare(before, after) { Owner = owner };
+            w.ShowDialog();
+            return w._answer;
+        }
     }
 
     /// <summary>Fenêtre « avant / après » : accepter, relancer (demande modifiable) ou refuser. La fermer revient à refuser.</summary>

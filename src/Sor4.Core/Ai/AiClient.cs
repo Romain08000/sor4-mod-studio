@@ -566,6 +566,27 @@ public sealed class AiClient
         }, ct);
     }
 
+    /// <summary>
+    /// Redessine une image entière d'après une image de référence : Cloudflare à la taille demandée, l'IA locale à un mégapixel au plus
+    /// (elle n'a souvent que 8 à 12 Go) et aux mêmes proportions.
+    /// </summary>
+    public async Task<byte[]> RedrawAsync(string prompt, byte[] reference, long seed, int w, int h, CancellationToken ct = default)
+    {
+        if (_s.ImageProvider == AiSettings.Cloudflare) return await CloudflareDrawAsync(prompt, reference, seed, w, h, ct);
+        if (_s.ImageProvider != AiSettings.Local) throw new AiException("Cette IA ne sait pas redessiner une image : choisissez l'IA locale ou Cloudflare (Réglages ➜ 🤖).");
+        string b = LocalBase() ?? throw new AiException("Adresse de l'IA locale invalide.");
+        (w, h) = Story.SectionFrame.Sized(w, h, Math.Min(w * (double)h, 1024 * 1024), 1920);
+        reference = Textures.TextureCodec.EncodePng(Story.SectionMap.Fit(Textures.TextureCodec.DecodePng(reference), LocalRefMax));
+        return await GenerateLocalAsync(b, new JsonObject
+        {
+            ["prompt"] = prompt, ["width"] = w, ["height"] = h, ["seed"] = seed, ["guidance"] = 1.0, ["steps"] = 4,
+            ["workflow"] = "reference", ["init_image"] = "data:image/png;base64," + Convert.ToBase64String(reference),
+        }, ct);
+    }
+
+    /// <summary>Côté maximal de l'image de référence envoyée à l'IA locale.</summary>
+    public const int LocalRefMax = 1024;
+
     /// <summary>Envoie la demande à Unsloth Studio, récupère l'image et la retire aussitôt de sa galerie.</summary>
     private async Task<byte[]> GenerateLocalAsync(string b, JsonObject body, CancellationToken ct)
     {
@@ -608,14 +629,21 @@ public sealed class AiClient
     public const int CloudflareFreeNeurons = 10_000;
 
     /// <summary>
-    /// Neurones estimés pour une carte de <paramref name="width"/> px peinte chez Cloudflare : les tronçons, puis chaque raccord
-    /// redessiné (compté une fois et demie : un second essai quand le premier se voit encore).
+    /// Neurones estimés pour une carte de <paramref name="width"/> px peinte chez Cloudflare : un brouillon par tronçon, puis chaque tronçon
+    /// repeint en grand dans le cadre commun (aucun raccord à redessiner).
     /// </summary>
     public static double CloudflareMapNeurons(int width, bool tall, int wanted, bool arena = false)
     {
         var (w, h) = tall ? (1920, 1408) : (1920, 832);
         int n = arena ? 1 : Story.SectionMap.Plan(width, wanted, w, h, Levels.NewMapBuilder.MinWidthPx, Levels.NewMapBuilder.MaxWidthPx).Sections;
-        return n * CloudflareNeurons(w, h) + Math.Max(0, n - 1) * 1.5 * CloudflareNeurons(Story.SectionMap.SeamWindow, h, withReference: true);
+        return n < 2 ? n * CloudflareNeurons(w, h) : n * CloudflareNeurons(Story.SectionFrame.DraftSize(Story.SectionMap.SectionWidth(w, h)).W, Story.SectionFrame.DraftSize(Story.SectionMap.SectionWidth(w, h)).H, withReference: true) + CloudflareRefitNeurons(n, Story.SectionMap.SectionWidth(w, h), Levels.MapImage.StandardHeight);
+    }
+
+    /// <summary>Neurones estimés pour refaire tous les raccords d'une carte de <paramref name="images"/> images.</summary>
+    public static double CloudflareRefitNeurons(int images, int sectionPx, int height)
+    {
+        var (w, h) = Story.SectionFrame.WindowSize(sectionPx + 2 * Story.SectionFrame.Overlap, height);
+        return images * CloudflareNeurons(w, h, withReference: true);
     }
 
     /// <summary>Formulaire envoyé à Cloudflare (sans le jeton) : sert aussi aux tests.</summary>

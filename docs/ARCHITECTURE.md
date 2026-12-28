@@ -280,7 +280,13 @@ SOR4ModStudio.sln
 - `MapSpot` (dans `Levels/NewMap.cs`) : place relative à la zone de l'étape (X et profondeur de 0 à 1), bornée. `CrateSpots`, `GroundSpots` et `TrapSpots` sont nuls par défaut : place automatique, donc même fichier écrit qu'avant et `TweakEngineRevision` inchangée.
 - `MapSupports.Effective` renvoie des copies des flammes : l'éditeur lit `NewMapSpec.Lights` pour celles posées à la main.
 - Cloudflare (`AiClient.CloudflareDrawAsync`) : `POST accounts/{id}/ai/run/@cf/black-forest-labs/flux-2-klein-4b` en multipart (`prompt`, `width`, `height`, `seed`, `input_image_0`). Tronçons de 1 920 x 832, ou 1 920 x 1 408 en qualité haute (sans finition par morceaux).
-- Pas de zone masquée chez Cloudflare : le raccord est redessiné d'après une image de référence de 504 px au plus (`SeamEditPrompt`), et le simple fondu est gardé s'il se voit moins (`SeamVisibility`).
+- Pas de zone masquée chez Cloudflare, et référence de 504 px au plus : les raccords passent par `Story/SectionFrame.cs` (1.0.1).
+  1. `DraftsAsync` : un brouillon d'un mégapixel par tronçon, d'après un croquis mur / sol (`Sketch`). `WallFoot` trouve le pied du mur, `StretchRows` l'amène à `ChainedMap.FloorLine`.
+  2. `CommonFloor` : un seul sol pour toute la carte, répété avec une période différente de celle des tronçons.
+  3. `Bridge` : pilier sur chaque rencontre ; pour une carte existante, les lignes du sol glissent d'un côté à l'autre (`SeamSketch`, `soft`).
+  4. `RefitAsync` : repeint des fenêtres qui se chevauchent de 340 px, chacune centrée sur un tronçon. `Sew` recale teinte, lumière et hauteur (`RowShift`), puis coupe au plus discret.
+- `RefitAsync` sert aussi à « Refaire tous les raccords », avec Cloudflare ou l'IA locale (`AiClient.RedrawAsync`, un mégapixel au plus en local).
+- Écartés après essai : centre effacé (pans gris), bords en miroir (taches symétriques), pan de mur commun (coupures à ses bords).
 
 ## Éléments du jeu posés à la main (0.3.5)
 - `MapProps` : liste fermée de `BallData` (champ 17 du nœud) et `HazardData` (champ 16) qui portent leur propre dessin. `MapStop.Props` garde le type et un `MapSpot` ; liste vide par défaut, donc même fichier écrit qu'avant.
@@ -300,7 +306,7 @@ SOR4ModStudio.sln
 - `Story/MapRetouch.cs` (cœur) : type de demande (`Guess`), numéro de raccord, zone, fenêtre, esquisse, masque, recollage. `MapPainter.RetouchAsync` renvoie une `RetouchProposal` sans toucher à la carte ; `Pages/VisualLevelEditor.Retouche.cs` demande l'accord, puis applique.
 - Effacer : le défaut n'est jamais nommé dans la demande à l'IA, et la zone est d'abord remplie avec le décor voisin. FLUX dessine ce qu'on cite et recopie ce qu'il voit.
 - Ajouter ou changer : ni le lieu ni la phrase de style ne sont envoyés, car ils ajoutaient des halos et une lueur orange.
-- Raccord : `SeamSketch` prolonge chaque côté en miroir, associe les lignes horizontales des deux côtés (`MatchRows`) et les fait glisser de l'une à l'autre, puis coupe là où l'écart est le plus faible. L'IA ne repeint que le mur ; le sol est gardé tel quel.
+- Raccord seul (1.0.1) : `MapPainter.RepairSeamAsync`, le même pour Cloudflare et l'IA locale. `SectionFrame.Bridge` pose un pilier (`OldPillarHalf`, assez large pour couvrir l'ancienne bande) et fait glisser les lignes du sol (`SeamSketch`, `MatchRows`) ; l'IA redessine la fenêtre, puis `ApplyRepair` la recale et ne recolle que la zone du raccord.
 - Relancer : l'IA locale rend la même image pour la même esquisse, donc la fenêtre ou la largeur de bande change à chaque essai.
 - `NewMapSpec.SectionPx` garde la largeur des tronçons pour retrouver les raccords (0 = carte d'avant la 0.3.4, -1 = inconnue).
 - 0.3.4 : `MapPlaces` relie un lieu (`NewMapSpec.Place`, sinon mots de la description) à ses dessins embarqués (`Levels/Decors/*.png`) et à ses `DestroyableObjectData`. `MapSupports.Paint` peint les lance-flammes dans la carte : bouche (`Mouths`) à `JetAbove` = 52 px au-dessus du point du danger ; la buse du jeu n'est plus posée. `CrateFor` choisit l'objet, sauf `MapStop.CrateChosen`. `TweakEngineRevision` 37.

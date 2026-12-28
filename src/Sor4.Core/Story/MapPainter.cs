@@ -35,6 +35,8 @@ public sealed class MapPainter(AiClient client, Action<string> busy, Action<stri
         (n, target) = arena ? (1, target) : SectionMap.Plan(target, wanted, w, h, minW, maxW);
         long seed = seedIn ?? Random.Shared.NextInt64(1, 1L << 40);
         var sections = new List<RgbaImage>();
+        bool framed = n > 1 && client.EditsByReference;
+        if (framed) return await FramedAsync(await DraftsAsync(scene, n, style, title, seed), scene, style, title, seed, target, high, progress);
         for (int i = 0; i < n; i++)
         {
             busy($"✨ {Prefix(title)}{(n > 1 ? $"tronçon {i + 1} sur {n}" : "image")}… (la première peut prendre quelques minutes)");
@@ -53,6 +55,68 @@ public sealed class MapPainter(AiClient client, Action<string> busy, Action<stri
         progress?.Report(1);
         var map = await Task.Run(() => ChainedMap.ToMap(strip, target));
         return high ? await FinishAsync(map, StoryGenerator.ImagePrompt(scene, 0, 1, style), title) : map;
+    }
+
+    /// <summary>Brouillons des tronçons : un mégapixel chacun.</summary>
+    async Task<List<RgbaImage>> DraftsAsync(string scene, int n, string style, string? title, long seed)
+    {
+        var drafts = new List<RgbaImage>();
+        var (sw, sh) = client.ImageSize; var (dw, dh) = SectionFrame.DraftSize(SectionMap.SectionWidth(sw, sh));
+        byte[] sketch = TextureCodec.EncodePng(SectionFrame.Sketch(ChainedMap.FloorLine, 504, Math.Max(64, 504 * dh / dw)));
+        for (int i = 0; i < n; i++)
+        {
+            busy($"✨ {Prefix(title)}brouillon {i + 1} sur {n}…");
+            var bytes = await client.DrawFromAsync(SectionFrame.DraftPrompt(scene, i, style, seed), sketch, null, 0, seed + 900 + i, default, dw, dh);
+            drafts.Add(await Task.Run(() => TextureCodec.DecodePng(bytes)));
+        }
+        return drafts;
+    }
+
+    /// <summary>Pose les brouillons bout à bout, prépare chaque raccord, puis repeint et coud des fenêtres qui se chevauchent.</summary>
+    async Task<RgbaImage> FramedAsync(List<RgbaImage> drafts, string scene, string style, string? title, long seed, int target, bool high, IProgress<double>? progress)
+    {
+        var (w, h) = client.ImageSize; int step = SectionMap.SectionWidth(w, h);
+        var flat = await Task.Run(() =>
+        {
+            // Le pied des murs arrive là où les personnages marchent, pas à la médiane des brouillons.
+            var feet = drafts.Select(d => SectionFrame.WallFoot(d, ChainedMap.FloorLine)).ToArray();
+            for (int k = 0; k < drafts.Count; k++) drafts[k] = SectionMap.StretchRows(drafts[k], feet[k], (int)(drafts[k].Height * ChainedMap.FloorLine));
+            log($"Pied des murs : {string.Join(", ", feet.Select(f => (100.0 * f / drafts[0].Height).ToString("0")))} % ➜ {100 * ChainedMap.FloorLine:0} %.");
+            SectionMap.Harmonize(drafts, ChainedMap.FloorLine, soften: drafts[0].Height / 10);
+            var strip = ChainedMap.ToMap(SectionMap.Stitch(drafts.Select(d => ImageScale.Lanczos(d, step, Sor4.Core.Levels.MapImage.StandardHeight)).ToList()), target);
+            return SectionFrame.CommonFloor(strip, step, (int)(strip.Height * ChainedMap.FloorLine));
+        });
+        SectionPx = step;
+        var map = await RefitAsync(flat, step, scene, style, (int)(Sor4.Core.Levels.MapImage.StandardHeight * ChainedMap.FloorLine), seed, progress, title: title, slideFloor: false);
+        return high ? await FinishAsync(map, StoryGenerator.ImagePrompt(scene, 0, 1, style), title) : map;
+    }
+
+    /// <summary>
+    /// Refait tous les raccords d'une carte : chacune de ses images garde son contenu, un pilier et un sol continu passent sur chaque raccord.
+    /// Demande une IA qui suit une image de référence : Cloudflare, ou l'IA locale avec le 9B ou le 4B.
+    /// </summary>
+    public async Task<RgbaImage> RefitAsync(RgbaImage map, int sectionPx, string scene, string style, int floorY, long? seedIn = null, IProgress<double>? progress = null, CancellationToken ct = default, string? title = null, bool slideFloor = true)
+    {
+        var windows = SectionFrame.Windows(map.Width, map.Height, sectionPx); int n = windows.Count;
+        if (n < 2) return map;
+        // IA locale : le modèle qui dessine d'après une référence (9B ou 4B), pas FLUX.3.
+        if (await client.SeamModelAsync(ct) is { } fix) await client.EnsureLoadedAsync(fix, busy, ct);
+        var (pw, ph) = SectionFrame.WindowSize(windows[0].W, windows[0].H);
+        long seed = seedIn ?? Random.Shared.NextInt64(1, 1L << 40);
+        var guide = await Task.Run(() => { var g = map; for (int k = 1; k < n; k++) g = SectionFrame.Bridge(g, k * sectionPx, floorY, slideFloor, slideFloor ? SectionFrame.OldPillarHalf : SectionFrame.PillarHalf); return g; }, ct);
+        var painted = new List<RgbaImage>();
+        for (int k = 0; k < n; k++)
+        {
+            busy($"✨ {Prefix(title)}image {k + 1} sur {n}, avec ses raccords…");
+            progress?.Report(k / (double)n);
+            var part = MapRetouch.Crop(guide, windows[k]);
+            var bytes = await client.RedrawAsync(SectionFrame.FinalPrompt(scene, style), await Task.Run(() => TextureCodec.EncodePng(part), ct), seed + k, pw, ph, ct);
+            painted.Add(await Task.Run(() => ImageScale.Lanczos(TextureCodec.DecodePng(bytes), part.Width, part.Height), ct));
+        }
+        var made = await Task.Run(() => SectionFrame.Sew(guide, windows, painted, sectionPx), ct);
+        log($"Raccords cousus : {n} images, visibilité {string.Join(", ", Enumerable.Range(1, n - 1).Select(k => SectionMap.SeamVisibility(made, k * sectionPx).ToString("0.0")))}.");
+        progress?.Report(1);
+        return made;
     }
 
     static string Prefix(string? title) => title == null ? "" : title + " — ";
@@ -168,7 +232,7 @@ public sealed class MapPainter(AiClient client, Action<string> busy, Action<stri
     /// <summary>
     /// Retouche d'une zone d'après une demande écrite. Renvoie une proposition (nouvelle image) : c'est à l'utilisateur de l'accepter.
     /// </summary>
-    /// <param name="floorTopPx">Haut du sol, en pixels depuis le bas : un raccord repeint le mur, et prolonge le sol sans IA.</param>
+    /// <param name="floorTopPx">Haut du sol, en pixels depuis le bas : le pilier d'un raccord s'y pose.</param>
     /// <param name="attempt">0 au premier essai, puis 1, 2… quand l'utilisateur relance.</param>
     public async Task<RetouchProposal> RetouchAsync(RgbaImage map, PxZone zone, RetouchKind kind, string request, int floorTopPx, int attempt = 0, CancellationToken ct = default)
     {
@@ -179,7 +243,7 @@ public sealed class MapPainter(AiClient client, Action<string> busy, Action<stri
         busy("✨ L'IA repeint la zone… (souvent moins d'une minute)");
         long seed = Random.Shared.NextInt64(1, 1L << 40);
         log($"Retouche ({kind}, essai {attempt + 1}) : zone {zone.W} x {zone.H} px en {zone.X}, {zone.Y}.");
-        if (kind == RetouchKind.Seam) return await RetouchSeamAsync(map, zone.X + zone.W / 2, floorTopPx, seed, attempt, ct);
+        if (kind == RetouchKind.Seam) return await RepairSeamAsync(map, zone.X + zone.W / 2, floorTopPx, seed, attempt, ct);
 
         var win = MapRetouch.Window(zone, map.Width, map.Height, attempt);
         var (w, h) = MapRetouch.AiSize(win);
@@ -194,30 +258,17 @@ public sealed class MapPainter(AiClient client, Action<string> busy, Action<stri
     }
 
     /// <summary>
-    /// Raccord refait : l'IA repeint le mur sur la bande habituelle des raccords ; le sol est prolongé depuis ses deux côtés par
-    /// un fondu. Quand l'IA repeignait aussi le sol, elle posait une allée claire en travers des rails (essais du 27/12/2026).
+    /// Raccord refait : un pilier couvre la rencontre des murs, les lignes du sol se rejoignent, l'IA repeint le tout,
+    /// puis la réponse est recalée sur le décor avant d'être recollée.
     /// </summary>
-    async Task<RetouchProposal> RetouchSeamAsync(RgbaImage map, int join, int floorTopPx, long seed, int attempt, CancellationToken ct)
+    async Task<RetouchProposal> RepairSeamAsync(RgbaImage map, int join, int floorTopPx, long seed, int attempt, CancellationToken ct)
     {
-        var win = MapRetouch.SeamWindow(join, map.Width, map.Height);
-        int w = Math.Max(256, (int)Math.Round(win.W * MapRetouch.SeamHeight / (double)win.H / 16) * 16), h = MapRetouch.SeamHeight;
-        int center = (int)Math.Round((join - win.X) * w / (double)win.W);
-        int floorY = Math.Clamp((int)Math.Round((map.Height - floorTopPx) * h / (double)map.Height), h / 4, h);
-        int half = MapRetouch.SeamHalves[attempt % MapRetouch.SeamHalves.Length], feather = SectionMap.SeamFeather;
-        var (original, floor, init, mask) = await Task.Run(() =>
-        {
-            var o = ImageScale.Lanczos(MapRetouch.Crop(map, win), w, h);
-            var f = MapRetouch.SeamSketch(o, center, half + feather);
-            return (o, f, TextureCodec.EncodePng(f), TextureCodec.EncodePng(MapRetouch.WallMask(MapRetouch.Mask(new(0, 0, w, h), new(center - half, 0, 2 * half, h)), floorY)));
-        }, ct);
-        var bytes = await client.DrawFromAsync(MapRetouch.SeamPrompt(client.EditsByReference), init, mask, SectionMap.SeamStrength, seed, ct, w, h);
-        return new(await Task.Run(() =>
-        {
-            var p = TextureCodec.DecodePng(bytes);
-            if (p.Width != w || p.Height != h) p = ImageScale.Lanczos(p, w, h);
-            SectionMap.MatchBand(original, p, center);
-            return MapRetouch.ApplySeam(map, win, MapRetouch.WallOver(p, floor, floorY), center, half);
-        }, ct), win);
+        var win = SectionFrame.RepairWindow(join, map.Width, map.Height);
+        int center = join - win.X;
+        var window = MapRetouch.Crop(map, win);
+        var guide = await Task.Run(() => TextureCodec.EncodePng(SectionFrame.Bridge(window, center, map.Height - floorTopPx, half: SectionFrame.OldPillarHalf)), ct);
+        var bytes = await client.RedrawAsync(SectionFrame.RepairPrompt(attempt), guide, seed, SectionFrame.RepairW, SectionFrame.RepairH, ct);
+        return new(await Task.Run(() => SectionFrame.ApplyRepair(map, win, window, ImageScale.Lanczos(TextureCodec.DecodePng(bytes), win.W, win.H), center, SectionFrame.RepairHalf), ct), win);
     }
 
     static RgbaImage Crop(RgbaImage src, int x0, int y0, int size)

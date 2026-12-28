@@ -161,10 +161,12 @@ public static class SectionMap
     /// Accorde les tronçons entre eux avant l'assemblage : moyenne et contraste par canal recalés sur la moyenne de tous les
     /// tronçons, séparément pour le mur et pour le sol (essai : un tronçon au sol bleuté, le suivant rosé).
     /// </summary>
-    public static void Harmonize(IList<RgbaImage> sections, double floorLine, double amount = 0.8)
+    /// <remarks><paramref name="soften"/> : demi-hauteur (px) du passage progressif entre les deux accords ; 0 laisse une ligne de teinte si la limite est mal placée.</remarks>
+    public static void Harmonize(IList<RgbaImage> sections, double floorLine, double amount = 0.8, int soften = 0)
     {
         if (sections.Count < 2) return;
         int h = sections[0].Height, floor = (int)Math.Round(h * floorLine);
+        if (soften > 0) { HarmonizeSoft(sections, floor, amount, soften); return; }
         foreach (var (y0, y1) in new[] { (0, floor), (floor, h) })
         {
             var stats = sections.Select(s => Stats(s, y0, y1)).ToList();
@@ -180,6 +182,29 @@ public static class SectionMap
                             double v = s.Pixels[i + c], to = (v - m[c]) * Math.Clamp(sd[c] / (d[c] + 1e-3), 0.7, 1.4) + mean[c];
                             s.Pixels[i + c] = (byte)Math.Clamp((int)Math.Round(v + (to - v) * amount), 0, 255);
                         }
+            }
+        }
+    }
+
+    static void HarmonizeSoft(IList<RgbaImage> sections, int floor, double amount, int soften)
+    {
+        int h = sections[0].Height; floor = Math.Clamp(floor, 2, h - 2);
+        var parts = new[] { (0, floor), (floor, h) }.Select(z => sections.Select(s => Stats(s, z.Item1, z.Item2)).ToList()).ToArray();
+        var mean = parts.Select(p => Enumerable.Range(0, 3).Select(c => p.Average(s => s.M[c])).ToArray()).ToArray();
+        var sd = parts.Select(p => Enumerable.Range(0, 3).Select(c => p.Average(s => s.S[c])).ToArray()).ToArray();
+        for (int k = 0; k < sections.Count; k++)
+        {
+            var s = sections[k];
+            for (int y = 0; y < h; y++)
+            {
+                double t = Math.Clamp((y - floor + soften) / (2.0 * soften), 0, 1); t = t * t * (3 - 2 * t);
+                for (int i = y * s.Width * 4; i < (y + 1) * s.Width * 4; i += 4)
+                    for (int c = 0; c < 3; c++)
+                    {
+                        double v = s.Pixels[i + c];
+                        double To(int z) => (v - parts[z][k].M[c]) * Math.Clamp(sd[z][c] / (parts[z][k].S[c] + 1e-3), 0.7, 1.4) + mean[z][c];
+                        s.Pixels[i + c] = (byte)Math.Clamp((int)Math.Round(v + (To(0) * (1 - t) + To(1) * t - v) * amount), 0, 255);
+                    }
             }
         }
     }

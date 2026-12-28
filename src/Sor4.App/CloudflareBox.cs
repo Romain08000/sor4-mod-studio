@@ -90,7 +90,7 @@ public static class CloudflareBox
             Ui.Text("🖼️ Quelles images confier à Cloudflare ?", 13, FontWeights.SemiBold), img, imgSum,
             Ui.Text("🧠 Quels textes confier à Cloudflare ?", 13, FontWeights.SemiBold), txt, txtSum,
             Ui.Muted("Part gratuite : 10 000 neurones par jour, remis à zéro à 1 h du matin (2 h en été). Estimations : une carte de niveau 1 500 à 2 500 " +
-                     "(3 000 à 4 000 en qualité haute), une arène 160 à 270, un texte moins de 500. Quand la part est épuisée, la demande s'arrête avec un message : " +
+                     "(3 000 à 5 000 en qualité haute), une arène 160 à 270, un texte moins de 500. Quand la part est épuisée, la demande s'arrête avec un message : " +
                      "le logiciel ne change pas d'IA sans vous le dire."),
             Ui.Row(test, save), status);
     }

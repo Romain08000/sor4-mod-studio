@@ -5,6 +5,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [1.0.1] - 2026-12-28
+
+### Ajouté
+- 🧵 **Refaire tous les raccords** (éditeur visuel ➜ 🪄 Retoucher l'image) : répare en une fois une carte déjà peinte. Vous choisissez Cloudflare ou l'IA de votre PC, l'avant et l'après s'affichent, et rien ne change sans votre accord.
+
+### Corrigé
+- 🆓 **Cartes peintes avec Cloudflare** : les images étaient peintes sans voir leur voisine, d'où des voitures coupées et un trottoir qui changeait de hauteur. Elles partagent maintenant la même mise en page et le même sol ; un pilier couvre chaque rencontre et les images sont cousues là où cela se voit le moins.
+- **« Refaire un raccord »**, avec Cloudflare ou l'IA de votre PC : la bande était trop étroite et pouvait couper une voiture ; avec Cloudflare, elle ne tombait pas en face du décor. La zone est plus large, sol compris, recalée, et un pilier couvre la rencontre des deux images. « Relancer » change de pilier.
+- Avec Cloudflare, le pied des murs arrive à la hauteur où marchent les personnages.
+- L'estimation des neurones suit la nouvelle méthode.
+
 ## [1.0.0] - 2026-12-28
 
 ### Ajouté

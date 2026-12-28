@@ -73,19 +73,6 @@ public class MapRetouchTests
         Assert.Contains((byte)250, MapRetouch.Sketch(part, win, zone, RetouchKind.Add).Pixels);
     }
 
-    [Theory]
-    [InlineData(3258)]
-    [InlineData(100)]
-    public void RaccordRecolleSeulementLaBande(int join)
-    {
-        var map = Flat(6000, 1400, 100); var win = MapRetouch.SeamWindow(join, 6000, 1400);
-        var made = MapRetouch.ApplySeam(map, win, Flat(1024, 880, 200), (int)Math.Round((join - win.X) * 1024.0 / win.W), 176);
-        Assert.Equal(200, made.Pixels[(700 * 6000 + join) * 4]);
-        Assert.Equal(100, made.Pixels[(700 * 6000 + join + 600) * 4]);
-        MapRetouch.Restore(made, win, MapRetouch.Crop(map, win));
-        Assert.Equal(map.Pixels, made.Pixels);   // annulation : identique au pixel près
-    }
-
     [Fact]
     public void RelancerChangeLaFenetreSansPerdreLaZone()
     {
@@ -93,15 +80,6 @@ public class MapRetouchTests
         var all = Enumerable.Range(0, 5).Select(k => MapRetouch.Window(z, 9000, 1400, k)).ToList();
         Assert.Equal(5, all.Distinct().Count());
         Assert.All(all, w => Assert.True(w.X <= z.X - MapRetouch.Feather && w.Right >= z.Right + MapRetouch.Feather));
-    }
-
-    [Fact]
-    public void RaccordNeRepeintQueLeMur()
-    {
-        var mask = MapRetouch.WallMask(Flat(64, 880, 255), 600);
-        Assert.Equal(255, mask.Pixels[(500 * 64 + 5) * 4]); Assert.Equal(0, mask.Pixels[(700 * 64 + 5) * 4]);
-        var both = MapRetouch.WallOver(Flat(64, 880, 200), Flat(64, 880, 50), 600);
-        Assert.Equal(200, both.Pixels[(500 * 64 + 5) * 4]); Assert.Equal(50, both.Pixels[(700 * 64 + 5) * 4]);
     }
 
     /// <summary>Un rail à 600 px à gauche et 640 px à droite : la bande le fait glisser, sans rupture aux bords ni interruption.</summary>
