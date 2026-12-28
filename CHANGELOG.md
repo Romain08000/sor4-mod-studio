@@ -5,6 +5,20 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [1.0.0] - 2026-12-28
+
+### Ajouté
+- 📥 **Installeur** : `SOR4ModStudio-Installation.exe` pose le logiciel dans votre compte Windows, avec une entrée dans le menu Démarrer et, au choix, une icône sur le Bureau. Aucun droit d'administrateur n'est demandé, et la désinstallation garde vos mods, sauvegardes et personnages.
+- Le fichier seul `SOR4ModStudio.exe` reste proposé, sans installation. Les mises à jour depuis le logiciel marchent dans les deux cas.
+- 📖 **Manuel illustré à jour** : nouvelles captures de toutes les pages, la création d'un personnage d'après une photo en images, et un guide « Je veux… » pour trouver la bonne section.
+
+### Corrigé
+- Les pages Personnages, Histoires, Niveaux et Réglages pouvaient afficher leurs cartes en double quand on y arrivait par un bouton d'une autre page, ou en y revenant pendant leur chargement.
+
+### À savoir
+- Windows peut afficher un avertissement à la première ouverture : le logiciel n'est pas signé.
+- Cloudflare n'a pas encore été essayé avec un vrai compte.
+
 ## [0.3.12] - 2026-12-28
 
 ### Corrigé

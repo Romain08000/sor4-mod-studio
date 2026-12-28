@@ -18,8 +18,12 @@ public sealed partial class SettingsPage : UserControl, IRefreshable
 
     public void Refresh() => _ = BuildAsync();
 
+    /// <summary>Numéro de la construction en cours : deux ouvertures rapprochées ne doivent pas remplir la page deux fois.</summary>
+    private int _turn;
+
     private async Task BuildAsync()
     {
+        int turn = ++_turn;
         _root.Children.Clear();
         _weapons.Clear();
         _root.Children.Add(Ui.Title("Réglages 🎛️"));
@@ -34,10 +38,12 @@ public sealed partial class SettingsPage : UserControl, IRefreshable
         try { chars = await Task.Run(studio.ReadPlayables); }
         catch (Exception ex)
         {
+            if (turn != _turn) return;
             _root.Children.RemoveAt(1);
             _root.Children.Add(Ui.Empty("😵", "Impossible de lire les données du jeu : " + ex.Message));
             return;
         }
+        if (turn != _turn) return;   // page rouverte pendant la lecture : seule la dernière construction compte
         _root.Children.RemoveAt(1);
         var s = studio.State.Settings;
 

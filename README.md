@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Plateforme Windows" src="https://img.shields.io/badge/plateforme-Windows%2010%2F11-0078D6?style=for-the-badge&logo=windows&logoColor=white">
   <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8-512BD4?style=for-the-badge&logo=dotnet&logoColor=white">
-  <img alt="Version 0.3.3" src="https://img.shields.io/badge/version-0.3.3-FF8A1F?style=for-the-badge">
+  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-FF8A1F?style=for-the-badge">
   <img alt="Statut : stable" src="https://img.shields.io/badge/statut-stable-2EA44F?style=for-the-badge">
   <img alt="Licence : à définir" src="https://img.shields.io/badge/licence-%C3%A0%20d%C3%A9finir-lightgrey?style=for-the-badge">
   <img alt="Solo uniquement" src="https://img.shields.io/badge/mode-solo%20uniquement-FF3D3D?style=for-the-badge">
@@ -16,7 +16,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Romain08000/sor4-mod-studio/releases/latest/download/SOR4ModStudio.exe"><img alt="Télécharger SOR4ModStudio.exe (0.3.3)" src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20T%C3%A9l%C3%A9charger-SOR4ModStudio.exe%20(0.3.3)-2EA44F?style=for-the-badge"></a>
+  <a href="https://github.com/Romain08000/sor4-mod-studio/releases/latest/download/SOR4ModStudio-Installation.exe"><img alt="Télécharger l'installeur" src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Installeur-SOR4ModStudio--Installation.exe-2EA44F?style=for-the-badge"></a>
+  <a href="https://github.com/Romain08000/sor4-mod-studio/releases/latest/download/SOR4ModStudio.exe"><img alt="Télécharger le logiciel seul" src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Logiciel%20seul-SOR4ModStudio.exe-555?style=for-the-badge"></a>
   <br><sub>Toutes les versions : <a href="https://github.com/Romain08000/sor4-mod-studio/releases">Releases</a> (fichier dans « Assets »). Windows peut afficher un avertissement SmartScreen : l'exe n'est pas signé.</sub>
 </p>
 
@@ -96,7 +97,7 @@
 
 ## 🚀 Démarrage rapide
 
-1. **Téléchargez** `SOR4ModStudio.exe` et lancez-le. Rien à installer : .NET est inclus. Les versions suivantes s'installent ensuite depuis l'appli (bouton 🔄 / ⬆️).
+1. **Téléchargez** l'installeur, ou `SOR4ModStudio.exe` seul à lancer directement (.NET est inclus). Les versions suivantes s'installent ensuite depuis l'appli (bouton 🔄 / ⬆️).
 2. Ouvrez **🚀 Configuration initiale** et suivez les étapes (le jeu est en général trouvé tout seul ; les IA sont facultatives et gratuites).
 3. Installez un mod (**🧩 Mods ➜ Catalogue GameBanana ➜ Installer**) ou créez un niveau, une histoire ou une survie avec **🧙 Assistant**.
 4. **▶ JOUER.** Pour tout annuler : **↩️ Revenir au jeu d'origine** (Accueil).

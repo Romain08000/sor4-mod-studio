@@ -67,8 +67,12 @@ public sealed partial class LevelsPage : UserControl, IRefreshable, IShotStep
 
     public void Refresh() => _ = BuildAsync();
 
+    /// <summary>Numéro de la construction en cours : deux ouvertures rapprochées ne doivent pas remplir la page deux fois.</summary>
+    private int _turn;
+
     private async Task BuildAsync()
     {
+        int turn = ++_turn;
         _root.Children.Clear();
         _root.Children.Add(Ui.Title("Niveaux 🛠️"));
         var studio = Services.Studio;
@@ -81,11 +85,13 @@ public sealed partial class LevelsPage : UserControl, IRefreshable, IShotStep
             _root.Children.Add(Ui.Empty("😵", "Impossible de lire les niveaux du jeu : " + ex.Message));
             return;
         }
+        if (turn != _turn) return;   // page rouverte pendant la lecture : seule la dernière construction compte
         _root.Children.RemoveAt(1);
 
         // Dossier des niveaux : relu à chaque ouverture de la page (et avec « 🔄 Actualiser »).
         var folderInfo = Ui.Stack();
         await SyncFolderAsync(studio, folderInfo, quiet: !_verbose);
+        if (turn != _turn) return;
         _verbose = false;
 
         // Liste à gauche, niveau choisi à droite : choisir un niveau ne change que la partie droite.

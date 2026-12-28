@@ -13,12 +13,26 @@ Le menu de gauche est rangé en quatre groupes :
 
 Les pages longues sont découpées en **onglets** (en haut de la page) : on ne voit qu'une partie à la fois.
 
+### Je veux…
+- **installer un mod** : section 7 ;
+- **jouer avec des bots** : section 9 ;
+- **changer les couleurs d'un personnage** : section 10 ;
+- **créer un personnage en plus**, d'après une photo ou non : sections 10.1 et 10.2 ;
+- **créer un niveau ou une histoire** : sections 3, 11 et 12 ;
+- **personnaliser la Survie** : section 13 ;
+- **choisir qui ramasse les armes, la vie, la force des ennemis** : section 14 ;
+- **tout remettre comme avant** : section 6.
+
 ## 1. Installation
-1. Téléchargez `SOR4ModStudio.exe`.
-2. Double-cliquez dessus. Rien d'autre à installer : tout est dans le fichier.
-3. Si Windows affiche « Windows a protégé votre ordinateur », cliquez sur **Informations complémentaires**, puis **Exécuter quand même**. Le logiciel n'est pas encore signé.
+Deux fichiers au choix sur la page de téléchargement, avec le même logiciel dedans :
+- **`SOR4ModStudio-Installation.exe`** (conseillé) : l'installeur. Il ajoute le logiciel au menu Démarrer et, si vous cochez la case, une icône sur le Bureau. Il ne demande pas de droits d'administrateur.
+- **`SOR4ModStudio.exe`** : le logiciel seul, à poser où vous voulez et à ouvrir d'un double-clic. Rien d'autre à installer.
+
+Si Windows affiche « Windows a protégé votre ordinateur », cliquez sur **Informations complémentaires**, puis **Exécuter quand même**. Le logiciel n'est pas encore signé.
 
 SOR4 Mod Studio range ses fichiers (sauvegardes, mods, journal) dans `%LOCALAPPDATA%\SOR4ModStudio`. Le menu **❓ Aide** a un bouton pour ouvrir ce dossier.
+
+**Désinstaller** : cliquez d'abord sur « ↩️ Revenir au jeu d'origine » (Accueil) pour retirer les mods du jeu. Puis, avec l'installeur : **Paramètres Windows ➜ Applications ➜ SOR4 Mod Studio ➜ Désinstaller** ; avec le fichier seul : supprimez-le. Le dossier de données reste sur le PC ; supprimez-le à la main si vous ne voulez rien garder.
 
 ### Mises à jour ⬆️
 À chaque démarrage, l'appli regarde sur GitHub s'il existe une version plus récente. Si oui, le bouton « Vérifier les mises à jour » (en haut du menu, sous le nom de l'appli) devient une bulle colorée **Mise à jour disponible**. Le petit **ⓘ** au bout de la bulle affiche les nouveautés de la prochaine version (extrait du journal des modifications, toutes les versions sautées comprises). Un clic sur la bulle télécharge la nouvelle version, vérifie qu'elle est identique à celle publiée (taille et empreinte), remplace l'ancienne et redémarre l'appli. Vos mods et réglages sont conservés ; si la nouvelle version traite les réglages autrement, ils sont réécrits automatiquement (gardez le jeu fermé). Sans connexion Internet, rien ne s'affiche et l'appli fonctionne normalement.
@@ -274,15 +288,19 @@ Il faut une IA d'images réglée dans **Réglages ➜ 🤖** : l'IA locale (mod�
 
 1. En ⑤, choisissez le corps le plus proche de la personne, par exemple **Homme, avec le corps d'Axel** ou **Femme, avec le corps de Blaze**, puis cliquez sur **📷 Choisir une photo…**. Prenez une photo nette, le visage de face ou de trois quarts. Demandez son accord à la personne.
 2. **Encadrez la tête** : cliquez au milieu du visage et tirez. Les cheveux et le menton doivent être dans le cadre.
+   ![Encadrer la tête sur la photo](images/capture-photo-cadre.png)
 3. **Vérifiez les couleurs** : cliquez sur une couleur, puis à l'endroit voulu de la photo ou dans la palette. La peau et les cheveux seront ensuite repris du visage dessiné, pour que le corps ait la même couleur que la tête.
 4. **Décrivez la personne** : âge, cheveux, barbe, lunettes. Des cheveux plus longs que le menton cacheraient le cou : décrivez-les « au carré ».
 5. Cliquez sur **✨ Dessiner les têtes**. Cinq vues sont dessinées, puis le personnage apparaît dans cinq poses. Une couleur ne vous plaît pas ? Cliquez dessus, puis prenez-la sur la photo ou dans la palette : les poses se mettent à jour, et le visage suit pour la peau et les cheveux.
 6. Une tête ne va pas ? Redessinez-la avec son bouton **🔄**. Refaire « Trois quarts » refait toutes les autres, car elle leur sert de modèle.
+   ![Les cinq têtes dessinées et les poses](images/capture-photo-poses.png)
 7. Donnez un **nom**, réglez la **vie** et la **force**, puis cliquez sur **🌟 Créer ce personnage d'après la photo**.
 
 **Armes** : la case « 🗡️ Peut ramasser les armes » se trouve à la création, puis dans la liste des personnages créés, où elle se change à tout moment. À partir de Shiva, une seconde case, « ✊ Garde l'arme en main pour frapper », choisit entre garder l'arme et la lancer comme lui. Pour lancer une arme gardée en main : une direction + la touche de ramassage ; sans direction, il la pose.
 
 **Changer les couleurs plus tard** : dans la liste des personnages créés, cliquez sur « 🎨 Modifier les couleurs », choisissez peau, cheveux ou vêtements, puis « 💾 Enregistrer ces couleurs ». Ni la photo ni l'IA ne sont nécessaires. Le logiciel garde les têtes dessinées, pas la photo.
+
+![La liste des personnages créés et la modification des couleurs](images/capture-photo-couleurs.png)
 
 Avec le corps de Blaze, ses longs cheveux restent dans le dos, à la couleur de la photo, même si la personne a les cheveux courts. La couleur « Haut, jupe et bottes » s'applique aux trois.
 

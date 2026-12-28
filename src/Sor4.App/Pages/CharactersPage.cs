@@ -34,15 +34,20 @@ public sealed partial class CharactersPage : UserControl, IRefreshable
 
     public void Refresh() => _ = BuildAsync();
 
+    /// <summary>Numéro de la construction en cours : deux ouvertures rapprochées ne doivent pas remplir la page deux fois.</summary>
+    private int _turn;
+
     private async Task BuildAsync()
     {
+        int turn = ++_turn;
         _root.Children.Clear();
         _root.Children.Add(Ui.Title("Personnages 🎨"));
         var studio = Services.Studio;
         if (studio == null) { _root.Children.Add(Ui.Empty("🔍", "Choisissez d'abord le dossier du jeu dans l'Accueil.")); return; }
         _root.Children.Add(Ui.Muted("Lecture des images du jeu… ⏳"));
         try { await Task.Run(() => { _index = studio.LoadTextureIndex(); _outfits = CharacterLook.ListOutfits(_index); _sources = NewCharacterBuilder.Sources(studio.LoadBase()); }); }
-        catch (Exception ex) { _root.Children.RemoveAt(1); _root.Children.Add(Ui.Empty("😕", "Images du jeu illisibles : " + ex.Message)); return; }
+        catch (Exception ex) { if (turn != _turn) return; _root.Children.RemoveAt(1); _root.Children.Add(Ui.Empty("😕", "Images du jeu illisibles : " + ex.Message)); return; }
+        if (turn != _turn) return;   // page rouverte pendant la lecture : seule la dernière construction compte
         _root.Children.RemoveAt(1);
         if (_outfits.Count == 0) { _root.Children.Add(Ui.Empty("🖼️", "Aucune tenue de personnage trouvée dans les fichiers du jeu.")); return; }
 

@@ -208,6 +208,12 @@ public partial class MainWindow : Window
 
     public void Navigate(string tag)
     {
+        var radio = tag switch
+        {
+            "demarrage" => NavDemarrage, "assistant" => NavAssistant, "mods" => NavMods, "joueurs" => NavJoueurs, "personnages" => NavPersos, "histoires" => NavHistoires, "niveaux" => NavNiveaux, "survie" => NavSurvie, "reglages" => NavReglages, "aide" => NavAide, _ => NavAccueil,
+        };
+        // Cocher l'entrée du menu rappelle Navigate : on s'arrête là, sinon la page serait construite deux fois.
+        if (radio.IsChecked != true) { radio.IsChecked = true; return; }
         CurrentTag = tag;
         if (!_pages.TryGetValue(tag, out var page)) _pages[tag] = page = _factories[tag]();
         if (page is IRefreshable r) r.Refresh();
@@ -215,11 +221,6 @@ public partial class MainWindow : Window
         // Micro-animation d'entrée
         page.Opacity = 0;
         page.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
-        var radio = tag switch
-        {
-            "demarrage" => NavDemarrage, "assistant" => NavAssistant, "mods" => NavMods, "joueurs" => NavJoueurs, "personnages" => NavPersos, "histoires" => NavHistoires, "niveaux" => NavNiveaux, "survie" => NavSurvie, "reglages" => NavReglages, "aide" => NavAide, _ => NavAccueil,
-        };
-        if (radio.IsChecked != true) radio.IsChecked = true;
     }
 
     public void SetStatus(string text) => StatusText.Text = text;

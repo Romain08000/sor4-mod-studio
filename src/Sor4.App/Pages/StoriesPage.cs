@@ -56,8 +56,12 @@ public sealed class StoriesPage : UserControl, IRefreshable
     public static CustomStory? Selected(ComboBox box) =>
         (box.SelectedItem as ComboBoxItem)?.Tag is string n ? Services.Studio!.State.Stories.FirstOrDefault(s => s.Name == n) : null;
 
+    /// <summary>Numéro de la construction en cours : deux ouvertures rapprochées ne doivent pas remplir la page deux fois.</summary>
+    private int _turn;
+
     private async Task BuildAsync()
     {
+        int turn = ++_turn;
         _root.Children.Clear();
         _root.Children.Add(Ui.Title("Histoires 📖"));
         var studio = Services.Studio;
@@ -66,10 +70,12 @@ public sealed class StoriesPage : UserControl, IRefreshable
         try { (_origin, _levels) = await Task.Run(studio.ReadStory); }
         catch (Exception ex)
         {
+            if (turn != _turn) return;
             _root.Children.Clear();
             _root.Children.Add(Ui.Empty("😵", "Impossible de lire les niveaux du jeu : " + ex.Message));
             return;
         }
+        if (turn != _turn) return;   // page rouverte pendant la lecture : seule la dernière construction compte
         _root.Children.RemoveAt(1);
 
         // 1) Histoire perso jouée
