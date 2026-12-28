@@ -11,6 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Tweaks\weapon-grips.json" LogicalName="Sor4.Core.Tweaks.weapon-grips.json" />
     <EmbeddedResource Include="Characters\parts.json" LogicalName="Sor4.Core.Characters.parts.json" />
     <EmbeddedResource Include="Characters\photo-axel.json" LogicalName="Sor4.Core.Characters.photo-axel.json" />
     <EmbeddedResource Include="Characters\photo-blaze.json" LogicalName="Sor4.Core.Characters.photo-blaze.json" />

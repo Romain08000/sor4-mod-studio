@@ -123,6 +123,7 @@ public sealed class WeaponPickupTweak : ITweak
                 var added = WeaponMoves.AddMissing(bigfile, msg);
                 if (added.Count > 0) { modified = true; MovesAdded[e.Name] = added; }
                 else if (!WeaponMoves.HasWeaponMoves(msg)) HoldOnly.Add(e.Name);
+                if (e.Name == WeaponGrips.RooCharacter && msg.GetPath("1.1") is { Wire: WireType.LengthDelimited } sprite && WeaponGrips.ApplyRoo(bigfile, sprite.String)) changed.Add(sprite.String);
             }
             if (!modified) continue;
             e.Payload = msg.ToBytes();
@@ -166,7 +167,7 @@ public sealed class ZanRealWeaponsTweak : ITweak
 /// (commande 1), ni animation dessinée avec une arme. Les champs 165 et 166 valent 1 chez lui seul, parmi tous les CharacterData.
 /// On ajoute un coup de frappe avec arme qui réutilise son animation de base (« Claw »), on remet 165 et 166 à 0,
 /// et on retire l'événement de lâcher d'arme de son animation « PickupWeapon » (essai 2 : le premier ne suffisait pas en partie).
-/// L'arme peut flotter près de lui : ses images n'ont pas de point d'accroche pour une arme.
+/// Ses images n'ont pas de point d'accroche pour une arme : WeaponGrips en pose un dans la main (0.3.12).
 /// </summary>
 public sealed class ShivaHoldsWeaponsTweak : ITweak
 {
@@ -229,24 +230,9 @@ public sealed class ShivaHoldsWeaponsTweak : ITweak
                         if (r > 0 && events.Fields.Count == 0) frame.Remove(evField);   // même forme d'image que chez Axel
                         removed += r;
                     }
-            // Essai 5 (0.1.11) : en 0.1.10 il garde l'arme, bien placée debout et en marchant, mais elle se dessine
-            // à ses pieds pendant ses coups (Claw…) et en l'air pendant les coups sautés. Le champ 5 de chaque image
-            // est le point où l'arme tenue est dessinée (position, angle) : Stand, Walk, Jump l'ont, ses coups non.
-            // On donne aux images qui n'en ont pas celui de l'image précédente, à défaut celui de la 1re image de « Stand ».
-            var standAnchor = spr.GetAll(1).Select(f => f.AsMessage()).FirstOrDefault(a => a?.Get(1) is { Wire: WireType.LengthDelimited } sn && sn.String == "Stand")
-                ?.GetAll(3).Select(f => f.AsMessage()?.Get(AnchorField)).FirstOrDefault(a => a != null);
-            if (standAnchor != null)
-                foreach (var anim in spr.GetAll(1).Select(f => f.AsMessage()))
-                {
-                    var last = standAnchor;
-                    foreach (var frame in anim?.GetAll(3).Select(f => f.AsMessage()) ?? Enumerable.Empty<ProtoMessage?>())
-                    {
-                        if (frame == null) continue;
-                        if (frame.Get(AnchorField) is { } own) { last = own; continue; }
-                        frame.Insert(ProtoField.CreateBytes(AnchorField, last.Bytes.ToArray()));
-                        removed++;
-                    }
-                }
+            // Ses coups n'ont pas de point d'arme (l'arme se dessinait à ses pieds) : on le pose dans sa main, image par image (0.3.12).
+            // Avant, il restait à la hanche. Stand, Walk, Jump… gardent celui des auteurs du jeu.
+            removed += WeaponGrips.Fill(spr, WeaponGrips.Shiva);
             foreach (var anim in spr.GetAll(1).Select(f => f.AsMessage()))
                 if (anim?.Get(1) is { Wire: WireType.LengthDelimited } n && n.String == PickupAnimation)
                 { n.Bytes = System.Text.Encoding.UTF8.GetBytes(DisabledPickupAnimation); removed++; }
@@ -294,31 +280,6 @@ public sealed class ShivaHoldsWeaponsTweak : ITweak
     private static ProtoMessage? FindAnim(ProtoMessage spr, string name) =>
         spr.GetAll(1).Select(f => f.AsMessage()).FirstOrDefault(a => a?.Get(1) is { Wire: WireType.LengthDelimited } n && n.String == name);
 
-    /// <summary>Champ « angle » d'un point d'arme ({1 = angle en radians, Q16}) ; 0 = arme horizontale, pointe vers l'avant.</summary>
-    public const int AnchorAngleField = 2;
-    /// <summary>Position de la main tendue pendant la poussée (unités du jeu, origine aux pieds).</summary>
-    public const double StrikeHandX = 1.4, StrikeHandY = 2.6;
-    // 0.1.16 : mesuré sur la vidéo de la 0.1.15 (≈ 88 px par unité, le tuyau tenu debout sert d'étalon) :
-    // tuyau 0,42 au-dessus de la paume et tenu par son extrémité ; descendu et reculé pour que la main le tienne.
-
-    private static ProtoField? Horizontal(ProtoField? anchor)
-    {
-        if (anchor?.AsMessage() is not { } m) return anchor;
-        var copy = ProtoMessage.Parse(m.ToBytes());
-        if (copy.Get(AnchorAngleField) is { } old) copy.Remove(old);
-        // 0.1.15 : le point d'arme est le centre de l'arme ; celui d'origine (arme verticale) était au-dessus de la main.
-        // Mesuré sur les vidéos des 0.1.14 et 0.1.15 ; recalé sur la main tendue (voir StrikeHandX / StrikeHandY).
-        if (copy.Get(1) is { } oldPos) copy.Remove(oldPos);
-        ProtoMessage Coord(double v) { var c = new ProtoMessage(); c.SetVarint(1, (ulong)(uint)(int)Math.Round(v * 65536)); return c; }
-        var pos = new ProtoMessage();
-        pos.Insert(ProtoField.CreateMessage(1, Coord(StrikeHandX)));
-        pos.Insert(ProtoField.CreateMessage(2, Coord(StrikeHandY)));
-        copy.Insert(ProtoField.CreateMessage(1, pos));
-        var angle = new ProtoMessage(); angle.SetVarint(1, 0);
-        copy.Insert(ProtoField.CreateMessage(AnchorAngleField, angle));
-        return ProtoField.CreateMessage(AnchorField, copy);
-    }
-
     private static bool IsZeroAnchor(ProtoField? a) =>
         a?.AsMessage() is { } m && m.GetPath("1.1.1") is { Varint: 0 } && m.GetPath("1.2.1") is { Varint: 0 };
 
@@ -360,19 +321,17 @@ public sealed class ShivaHoldsWeaponsTweak : ITweak
 
         // (1) Lancer : mêmes images que « PickupWeapon », point d'arme de « Stand » là où il valait 0 (au sol).
         foreach (var f in thr.GetAll(3).ToList()) thr.Remove(f);
-        foreach (var b in frames) thr.Insert(Frame(b, null, dropRelease: false));
+        // Il tient déjà l'arme : elle reste dans sa main jusqu'au lâcher, au lieu de flotter au-dessus de lui comme dans le geste d'origine (0.3.12).
+        for (int i = 0; i < frames.Count; i++)
+            thr.Insert(Frame(frames[i], i < ReleaseFrame ? WeaponGrips.Anchor(WeaponGrips.Shiva, ProtoMessage.Parse(frames[i])) : null, dropRelease: false));
 
         // (2) Frappe.
         var strike = new ProtoMessage();
         strike.Insert(ProtoField.CreateBytes(1, System.Text.Encoding.UTF8.GetBytes(StrikeAnimation)));
-        // 0.1.14 : arme horizontale pendant la poussée et tant que le bras est tendu, comme le coup de couteau d'Axel
-        // (angle 0, pointe vers l'avant) ; position : la main tendue (point d'arme d'origine de l'image 19).
-        var thrust = Horizontal(ProtoMessage.Parse(frames[ThrustFrame]).Get(AnchorField));
         for (int i = StrikeFirstFrame; i < frames.Count; i++)
         {
-            // 0.1.17 : horizontale aussi pendant la préparation (genou levé) : l'arme reste à la hanche comme debout
-            // (point d'arme de « Stand », angle 0), au lieu de l'angle d'origine en diagonale.
-            ProtoField? anchor = i < ThrustFrame ? standAnchor : i < frames.Count - 1 ? thrust : standAnchor;
+            // Arme horizontale, pointe vers l'avant, dans la main qui frappe pendant tout le geste (0.3.12).
+            var anchor = WeaponGrips.Anchor(WeaponGrips.Shiva, ProtoMessage.Parse(frames[i])) ?? standAnchor;
             strike.Insert(Frame(frames[i], anchor, dropRelease: true));
         }
         int count = frames.Count - StrikeFirstFrame;

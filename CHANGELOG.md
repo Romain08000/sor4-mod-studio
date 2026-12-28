@@ -5,6 +5,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.3.12] - 2026-12-28
+
+### Corrigé
+- 🗡️ **Armes bien tenues par Shiva (SOR4) et Roo (SOR3)** : l'arme est dans la main de Shiva et dans le gant de Roo, au lieu de flotter à côté, debout, en marche, en saut, en frappe et au lancer. La correction vaut pour toutes les armes et pour les personnages créés à partir d'eux.
+- Le jeu déjà modifié est mis à jour tout seul à l'ouverture du logiciel.
+
+### À savoir
+- Vu en jeu à l'Entraînement avec la hallebarde et le tuyau en plomb, plus le sabre laser pour Shiva. Un personnage créé à partir de Shiva a été vu avec la hallebarde. Les autres armes suivent le même point de prise, sans avoir été essayées une à une.
+- Pour lancer une arme : une direction + la touche de ramassage. Sans direction, le personnage la pose : c'est le fonctionnement normal du jeu.
+
 ## [0.3.11] - 2026-12-28
 
 ### Ajouté

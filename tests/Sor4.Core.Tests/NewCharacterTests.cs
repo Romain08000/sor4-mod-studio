@@ -101,6 +101,18 @@ public class NewCharacterTests
         }
     }
 
+    /// <summary>L'arme est dans le gant du personnage créé à partir de Roo ; les animations du Roo du jeu ne changent pas.</summary>
+    [SampleFact]
+    public void Roo_cree_tient_l_arme_dans_le_gant()
+    {
+        const string sprite = "animatedsprites/sor3/playables/sprsor3roo"; var before = Bigfile.ParseRaw(Samples.VanillaRaw()); var bf = Bigfile.ParseRaw(Samples.VanillaRaw());
+        TweakEngine.Apply(bf, new TweakSettings { Characters = { Nova(source: WeaponGrips.RooCharacter, outfit: sprite) } });
+        Assert.Equal(before.Find("AnimatedSpriteData", sprite)!.Payload, bf.Find("AnimatedSpriteData", sprite)!.Payload);
+        var frames = ProtoMessage.Parse(bf.Find("AnimatedSpriteData", "animatedsprites/mes_personnages/nova")!.Payload).GetAll(1).Select(f => f.AsMessage()!)
+            .Where(a => a.Get(1)!.String == "WeaponAttack").SelectMany(a => a.GetAll(3)).Select(f => f.AsMessage()!).ToList();
+        Assert.NotEmpty(frames); Assert.All(frames, f => Assert.Equal(WeaponGrips.Anchor(WeaponGrips.Roo, f)!.Bytes.ToArray(), f.Get(5)!.Bytes.ToArray()));
+    }
+
     [SampleFact]
     public void Quatre_personnages_restent_atteignables()
     {

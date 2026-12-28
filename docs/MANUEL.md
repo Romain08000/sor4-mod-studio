@@ -280,7 +280,7 @@ Il faut une IA d'images réglée dans **Réglages ➜ 🤖** : l'IA locale (mod�
 6. Une tête ne va pas ? Redessinez-la avec son bouton **🔄**. Refaire « Trois quarts » refait toutes les autres, car elle leur sert de modèle.
 7. Donnez un **nom**, réglez la **vie** et la **force**, puis cliquez sur **🌟 Créer ce personnage d'après la photo**.
 
-**Armes** : la case « 🗡️ Peut ramasser les armes » se trouve à la création, puis dans la liste des personnages créés, où elle se change à tout moment. À partir de Shiva, une seconde case, « ✊ Garde l'arme en main pour frapper », choisit entre garder l'arme et la lancer comme lui. Aucune image du jeu ne montre Shiva avec une arme : elle peut flotter près de la main.
+**Armes** : la case « 🗡️ Peut ramasser les armes » se trouve à la création, puis dans la liste des personnages créés, où elle se change à tout moment. À partir de Shiva, une seconde case, « ✊ Garde l'arme en main pour frapper », choisit entre garder l'arme et la lancer comme lui. Pour lancer une arme gardée en main : une direction + la touche de ramassage ; sans direction, il la pose.
 
 **Changer les couleurs plus tard** : dans la liste des personnages créés, cliquez sur « 🎨 Modifier les couleurs », choisissez peau, cheveux ou vêtements, puis « 💾 Enregistrer ces couleurs ». Ni la photo ni l'IA ne sont nécessaires. Le logiciel garde les têtes dessinées, pas la photo.
 
@@ -507,7 +507,7 @@ Ouvrez **🎛️ Réglages**. La page a quatre onglets : **🎮 Jeu** (armes, vi
 - Après une mise à jour de SOR4 Mod Studio, vos réglages sont réécrits automatiquement au démarrage si la nouvelle version les traite différemment (gardez le jeu fermé).
 - **✅ Armes pour tous** coche toutes les cases ; **↩️ Comme à l'origine** remet les valeurs du jeu.
 - **🔵 Dr Zan garde les vraies armes** : normalement, Dr Zan transforme les armes ramassées en boule d'énergie. Cochez cette case pour qu'il utilise les vraies armes.
-- **🧪 Essai : Shiva (SOR4) garde l'arme en main** : d'origine, Shiva lance l'arme dès qu'il la ramasse. Avec cette case, il la garde et frappe avec son geste habituel. Le jeu n'a aucune image de Shiva tenant une arme : elle peut flotter près de lui. Depuis la 0.1.13, la case lui fait ramasser l'arme avec le geste ordinaire (comme Axel) et la garder en main ; chaque appui sur la frappe donne une poussée de paume, arme à l'horizontale pendant tout le coup, comme le couteau d'Axel et la lance avec son geste d'origine ; les coups spéciaux la lui font lâcher, comme aux autres personnages ; il peut toujours lancer l'arme avec la touche. Option expérimentale : si le jeu se comporte mal, décochez-la et cliquez sur « Appliquer ».
+- **✊ Shiva (SOR4) garde l'arme en main** : d'origine, Shiva lance l'arme dès qu'il la ramasse. Avec cette case, il la garde et frappe avec son geste habituel. Depuis la 0.3.12, l'arme est posée dans sa main sur chaque image. Depuis la 0.1.13, la case lui fait ramasser l'arme avec le geste ordinaire (comme Axel) et la garder en main ; chaque appui sur la frappe donne une poussée de paume, arme à l'horizontale pendant tout le coup, comme le couteau d'Axel et la lance avec son geste d'origine ; les coups spéciaux la lui font lâcher, comme aux autres personnages ; il peut toujours lancer l'arme avec la touche. Option expérimentale : si le jeu se comporte mal, décochez-la et cliquez sur « Appliquer ».
 
 ### 14.2 Vie ❤️
 - Le curseur va de **50 %** à **300 %**. À 150 %, par exemple, chaque personnage jouable a 150 de vie au lieu de 100.

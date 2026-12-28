@@ -180,6 +180,7 @@ SOR4ModStudio.sln
 - `PhotoBody` : une fiche par corps proposé (tenue, poses d'aperçu, noms des couleurs, remarque affichée). Ajouter un corps : sa fiche, son relevé `photo-<nom>.json` et sa méthode `Paint…`.
 - `PhotoCharacter.Head.cs` : remplacement complet de la tête, commun à Adam, Cherry, Floyd et Shiva (membres cachés par les cheveux reliés, fond de l'ancienne tête comblé).
 - `PhotoCharacter.Adam.cs`, `.Cherry.cs` (guitare laissée telle quelle), `.Floyd.cs` (bras de métal dans des images à part, non touchées), `.Shiva.cs` (cheveux et traits du corps du même bleu nuit : une mèche se reconnaît à son épaisseur ; le dos caché par la chevelure est refermé par `PixelMask.CloseDisc`).
+- `Tweaks/WeaponGrips.cs` et `weapon-grips.json` (0.3.12) : position de la main sur chaque image du corps de Shiva (SOR4) et de Roo (SOR3). Le point d'arme d'une image (champ 5, 100 px par unité, origine aux pieds) est la prise ; le dessin « InHand » de chaque arme est déjà décalé autour d'elle, donc un seul point sert à toutes les armes. Les points des auteurs du jeu sont gardés, sauf dans les animations « Weapon… » de Roo. Appliqué aussi aux personnages créés, qui gardent le nom des images de leur corps.
 - `NewCharacter.HoldsWeapons` : au départ de Shiva, applique `ShivaHoldsWeaponsTweak` à la fiche et aux animations du personnage créé, jamais à celles du jeu.
 - `AiClient.DrawLikeAsync` : `workflow = reference` dans Unsloth Studio (6 étapes, 768 × 768), image de référence chez Cloudflare. FLUX.3 ne sert pas ici : `SeamModelAsync` choisit le 9B ou le 4B.
 

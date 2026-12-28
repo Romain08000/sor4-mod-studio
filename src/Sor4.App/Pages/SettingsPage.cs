@@ -71,11 +71,11 @@ public sealed partial class SettingsPage : UserControl, IRefreshable
         {
             _shiva = new CheckBox
             {
-                Content = "🧪 Essai : Shiva (SOR4) garde l'arme en main et frappe avec (au lieu de la lancer aussitôt)",
+                Content = "✊ Shiva (SOR4) garde l'arme en main et frappe avec (au lieu de la lancer aussitôt)",
                 IsChecked = s.ShivaHoldsWeapons, Margin = new Thickness(0, 8, 0, 0),
             };
             weaponsPanel.Children.Add(_shiva);
-            weaponsPanel.Children.Add(Ui.Muted("Essai 8 : il ramasse avec le geste ordinaire, garde l'arme, frappe avec (poussée de paume, arme à l'horizontale) et la lance avec son geste d'origine. Il peut toujours lancer l'arme avec la touche. Le jeu n'a aucune image de Shiva avec une arme : elle peut flotter près de lui."));
+            weaponsPanel.Children.Add(Ui.Muted("Il ramasse l'arme, la garde dans la main et frappe avec (poussée de paume, arme à l'horizontale). Pour la lancer : une direction + la touche de ramassage. Sans direction, il la pose."));
         }
         var weaponsCard = Ui.Card(weaponsPanel, Ui.Res("Orange"));
 

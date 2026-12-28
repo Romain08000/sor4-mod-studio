@@ -59,10 +59,18 @@ public class TweaksTests
         var bf = Samples.Vanilla();
         var before = Snapshot(bf);
         var report = TweakEngine.Apply(bf, TweakSettings.WeaponsForAll(bf));
-        Assert.Equal(new[] { Roo, Shiva3 }.OrderBy(x => x), report.ChangedByTweak["armes"].OrderBy(x => x));
+        const string rooSprite = "animatedsprites/sor3/playables/sprsor3roo";
+        Assert.Equal(new[] { rooSprite, Roo, Shiva3 }.OrderBy(x => x), report.ChangedByTweak["armes"].OrderBy(x => x));
+        // Roo : seules ses animations changent, et l'arme est dans le gant pendant ses coups d'arme (0.3.12).
+        foreach (var anim in ProtoMessage.Parse(bf.Find("AnimatedSpriteData", rooSprite)!.Payload).GetAll(1).Select(f => f.AsMessage()!).Where(a => a.Get(1)!.String.StartsWith("Weapon")))
+            foreach (var fr in anim.GetAll(3).Select(f => f.AsMessage()!))
+                if (WeaponGrips.Anchor(WeaponGrips.Roo, fr) is { } hand) Assert.Equal(Bytes(hand), Bytes(fr.Get(5)!));
 
         foreach (var c in CharacterCatalog.Read(bf)) Assert.True(c.CanPickupWeapons, c.EntryName);
+        var rooAnimations = bf.Find("AnimatedSpriteData", rooSprite)!; var corrected = rooAnimations.Payload;
+        rooAnimations.Payload = before["AnimatedSpriteData|" + rooSprite];   // seul autre changement attendu, contrôlé plus haut
         AssertNonPlayablesUnchanged(bf, before);
+        rooAnimations.Payload = corrected;
 
         // Shiva (SOR3) : seul le champ 134 change. Roo : le champ 134, plus des coups d'arme ajoutés après les siens.
         foreach (var name in new[] { Roo, Shiva3 })
@@ -138,16 +146,12 @@ public class TweaksTests
         var strikeAnim = sprNew.GetAll(1).Select(f => f.AsMessage()!).Single(a => a.Get(1)?.String == ShivaHoldsWeaponsTweak.StrikeAnimation);
         Assert.Equal(22, strikeAnim.GetAll(3).Count());
         Assert.DoesNotContain("C201", Convert.ToHexString(strikeAnim.ToBytes()));
-        // 0.1.14/0.1.15 : arme horizontale (angle 0) de la poussée (image 8) à l'avant-dernière image, centrée sur la main tendue.
-        var sf = strikeAnim.GetAll(3).Select(f => f.AsMessage()!.Get(5)!.AsMessage()!).ToList();
-        for (int i = 8; i < sf.Count - 1; i++)
+        // 0.3.12 : arme horizontale (angle 0), dans la main, sur chaque image de la frappe.
+        foreach (var fr in strikeAnim.GetAll(3).Select(f => f.AsMessage()!))
         {
-            Assert.Equal(0UL, sf[i].GetPath("2.1")!.Varint);
-            Assert.Equal((ulong)Math.Round(1.4 * 65536), sf[i].GetPath("1.1.1")!.Varint);
-            Assert.Equal((ulong)Math.Round(2.6 * 65536), sf[i].GetPath("1.2.1")!.Varint);
+            Assert.Equal(0UL, fr.Get(5)!.AsMessage()!.GetPath("2.1")!.Varint);
+            Assert.Equal(Bytes(WeaponGrips.Anchor(WeaponGrips.Shiva, fr)!), Bytes(fr.Get(5)!));
         }
-        for (int i = 0; i < 8; i++)                            // 0.1.17 : préparation à l'horizontale, à la hanche (Stand)
-            Assert.Equal(0UL, sf[i].GetPath("2.1")?.Varint ?? 0UL);
         Assert.Contains(strikeAnim.GetAll(4).Select(b => b.AsMessage()!), b => b.Get(2)!.Varint == 0 && b.Get(3)!.Varint == 8);
         Assert.Contains(strikeAnim.GetAll(4).Select(b => b.AsMessage()!), b => b.Get(2)!.Varint == 3 && b.Get(4)!.Varint == 22);
         var own = ProtoMessage.Parse(bf.Find("CharacterData", shiva)!.Payload).GetAll(99).Select(f => f.AsMessage()!).Single(m => m.Get(1)!.String == "WeaponAttack");
@@ -168,11 +172,11 @@ public class TweaksTests
         var stand = sprNew.GetAll(1).Select(f => f.AsMessage()!).Single(a => a.Get(1)?.String == "Stand");
         Assert.Null(stand.GetAll(3).First().AsMessage()!.Get(3));
         Assert.Equal(56, stand.GetAll(3).Count());
-        // Point d'arme : toutes les images en ont un ; Claw (16 images, aucun à l'origine) reprend celui de Stand.
+        // Point d'arme : toutes les images en ont un ; Claw (16 images, aucun à l'origine) suit la main.
         Assert.All(sprNew.GetAll(1).SelectMany(a => a.AsMessage()!.GetAll(3)), f => Assert.NotNull(f.AsMessage()!.Get(5)));
         var claw = sprNew.GetAll(1).Select(f => f.AsMessage()!).Single(a => a.Get(1)?.String == "Claw");
         var standAnchor = Convert.ToHexString(stand.GetAll(3).First().AsMessage()!.Get(5)!.Bytes.ToArray());
-        Assert.All(claw.GetAll(3), f => Assert.Equal(standAnchor, Convert.ToHexString(f.AsMessage()!.Get(5)!.Bytes.ToArray())));
+        Assert.All(claw.GetAll(3), f => Assert.NotEqual(standAnchor, Convert.ToHexString(f.AsMessage()!.Get(5)!.Bytes.ToArray())));   // 0.3.12 : la main, plus la hanche
         var walkOld = ProtoMessage.Parse(before["AnimatedSpriteData|" + ShivaHoldsWeaponsTweak.ShivaSprite]).GetAll(1).Select(f => f.AsMessage()!).Single(a => a.Get(1)?.String == "Walk");
         var walkNew = sprNew.GetAll(1).Select(f => f.AsMessage()!).Single(a => a.Get(1)?.String == "Walk");
         for (int i = 1; i < walkOld.GetAll(3).Count(); i++)   // les points existants ne bougent pas

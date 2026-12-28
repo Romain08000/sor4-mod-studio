@@ -199,6 +199,7 @@ public static class NewCharacterBuilder
             .Select(d => d.Name == srcAnim ? (anim, d.Type) : d.Name == srcFace ? (face, d.Type) : d).ToList()));
 
         if (c.HoldsWeapons && c.CanPickupWeapons && c.CanChooseHold) ShivaHoldsWeaponsTweak.Apply(bf, chr, anim);
+        if (c.CanPickupWeapons && c.Source == WeaponGrips.RooCharacter) WeaponGrips.ApplyRoo(bf, anim);
 
         // Case de l'écran de sélection.
         var me = bf.OfType(MetaType).FirstOrDefault() ?? throw new InvalidDataException("MetaGameConfigData introuvable.");
