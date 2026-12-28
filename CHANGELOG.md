@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [1.0.2] - 2026-12-28
+
+### Corrigé
+- 🧍 **Cou des personnages créés sur le corps d'Axel** : la tête semblait posée à côté du corps, avec des vides et des morceaux de col déchirés. Le cou descend maintenant jusqu'au torse, passe sous le col, et la veste se referme derrière la nuque. Les restes du bandeau dans le dos et les taches couleur peau sur le tee-shirt sont nettement réduits.
+- Un personnage déjà créé se met à jour sans reprendre la photo : « 🎨 Modifier les couleurs », puis « 💾 Enregistrer ces couleurs ».
+
 ## [1.0.1] - 2026-12-28
 
 ### Ajouté

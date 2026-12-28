@@ -168,10 +168,11 @@ public sealed partial class PhotoCharacter
     private static HeadView ViewOf(string view) => view switch { "tq" => HeadView.ThreeQuarter, "profil" => HeadView.Profile, "face" => HeadView.Front, "penchee" => HeadView.Down, "dos" => HeadView.Back, _ => throw new InvalidDataException($"Vue inconnue : {view}.") };
 
     /// <summary>Tête de la vue demandée, tournée et réduite à sa place.</summary>
-    private byte[] DrawHead(int width, int height, HeadView view, double cx, double cy, double scale, double angle)
+    private byte[] DrawHead(int width, int height, HeadView view, double cx, double cy, double scale, double angle, RgbaImage? drawn = null)
     {
-        var img = _heads[view]; var k = _marks[view]; int w = img.Width, h = img.Height; var px = new byte[width * height * 4];
-        double mx = (k.X1 + k.X2) / 2 * w, my = (k.Y1 + k.Y2) / 2 * h, co = Math.Cos(angle), si = Math.Sin(angle), reach = Math.Sqrt(w * w + h * h) * scale;
+        // Les repères sont des fractions de la tête d'origine, même si le dessin est prolongé vers le bas.
+        var img = drawn ?? _heads[view]; var k = _marks[view]; int w = img.Width, h = img.Height, h0 = _heads[view].Height; var px = new byte[width * height * 4];
+        double mx = (k.X1 + k.X2) / 2 * w, my = (k.Y1 + k.Y2) / 2 * h0, co = Math.Cos(angle), si = Math.Sin(angle), reach = Math.Sqrt(w * w + h * h) * scale;
         const int s = 8;
         for (int y = Math.Max(0, (int)(cy - reach)); y <= Math.Min(height - 1, (int)(cy + reach)); y++)
             for (int x = Math.Max(0, (int)(cx - reach)); x <= Math.Min(width - 1, (int)(cx + reach)); x++)
@@ -192,7 +193,7 @@ public sealed partial class PhotoCharacter
         return px;
     }
 
-    private sealed class Pose
+    private sealed partial class Pose
     {
         private readonly PhotoCharacter _p; private readonly byte[] _o; private readonly Mark _k; private readonly PixelMask _m;
         private readonly int _w, _n;
@@ -251,6 +252,12 @@ public sealed partial class PhotoCharacter
                             seen[j] = id; around[id]++; if (big[j]) inPale[id]++;
                         }
                 if (around[id] > 0 && inPale[id] > .6 * around[id]) foreach (int i in members[id]) pale[i] = true;
+            }
+            {
+                // Plis bruns du tee-shirt : fins et bordés de tissu clair, ils ne sont pas de la peau.
+                var warm = _m.Where(i => net[i] && !pale[i] && (H[i] <= 40 || H[i] >= 345)); var bulk = _m.Dilate(_m.OpenCross(warm, 5), 1); var thin = _m.Where(i => warm[i] && !bulk[i]);
+                var l = _m.Label(thin, out var z); var wide = _m.Dilate(big, 4); var flank = PixelMask.CountIn(l, z.Length, i => wide[i]);
+                pale = _m.Where(i => pale[i] || (l[i] > 0 && flank[l[i]] > .5 * z[l[i]]));
             }
             for (int i = 0; i < _n; i++) if (pale[i]) Set(px, i, c.Shirt, ShirtRamp, S[i] > .62 ? vm[i] * .82 : vm[i]);
             return px;
@@ -362,140 +369,7 @@ public sealed partial class PhotoCharacter
                 var lb = m.Label(m.Open(W(i => op[i] && !gone[i] && !vest[i] && V[i] > .25), 11), out var sz); var far = PixelMask.CountIn(lb, sz.Length, i => e[i] > 1.7);
                 arm = m.Grow(W(i => lb[i] > 0 && far[lb[i]] >= 700), 13);
             }
-            var ring = W(i => op[i] && e[i] <= 1.55 && p[i] < L * .45 && !vest5[i]);
-            if (_k.ClearFront) Remove(W(i => ring[i] && q[i] < -L * .05 && !arm[i]));
-            bool upright = view is HeadView.ThreeQuarter or HeadView.Profile or HeadView.Front && uy > .8;
-            if (upright) Remove(W(i => ring[i] && q[i] >= -L * .05 && p[i] <= L * .12 && !arm[i]));
-            var glove3 = m.Grow(glove, 3);
-            var nape = back ? new bool[_n] : W(i => !gone[i] && q[i] >= -L * .05 && ((ring[i] && p[i] > -L * .1)
-                || (upright && op[i] && e[i] <= 1.75 && p[i] > L * .05 && p[i] < L * .62 && !vest5[i] && !arm[i] && !glove3[i])));
-            var skin = new List<int>();
-            for (int i = 0; i < _n; i++) if (op[i] && !gone[i] && !nape[i] && H[i] is >= 12 and <= 27 && S[i] > .6 && V[i] > .6 && e[i] <= 2.6) skin.Add(i);
-            (byte, byte, byte)? tone = null;
-            if (skin.Count > 60)
-            {
-                byte Med(int c) { var v = skin.Select(i => ra[i * 4 + c]).OrderBy(b => b).ToArray(); return (byte)(v[v.Length / 2] * .9); }
-                tone = (Med(0), Med(1), Med(2));
-                for (int i = 0; i < _n; i++) if (nape[i] && (V[i] > .2 || upright)) Paint(ra, i, tone.Value);
-            }
-            var under = (byte[])ra.Clone();
-            for (int i = 0; i < _n; i++) { if (locks[i] && !keep[i]) under[i * 4 + 3] = 0; if (gone[i]) ra[i * 4 + 3] = 0; }
-
-            // --- tête de la personne ---
-            var hm0 = _p._marks[view]; var himg = _p._heads[view];
-            double hx = (hm0.X2 - hm0.X1) * himg.Width, hy = (hm0.Y2 - hm0.Y1) * himg.Height, hl = Math.Sqrt(hx * hx + hy * hy), scale = L * 1.04 / hl, tx = cx, ty = cy;
-            if (!_k.Special)
-            {
-                // Taille constante d'une image à l'autre ; le menton bouge moins que le crâne, pour garder le cou.
-                double k0 = 63 * 1.04 / hl, k1 = k0 * Math.Clamp(scale / k0, .95, 1.05), d = L * .5 * (1 - k1 / scale) * .5; tx += ux * d; ty += uy * d; scale = k1;
-                for (int i = 0; i < _n; i++) p[i] -= d;
-            }
-            var ta = Head(view, tx + .5, ty + .5, scale, Math.Atan2(ay, ax) - Math.Atan2(hy, hx));
-            if (!_k.Special) { double d = (tx - cx) * ux + (ty - cy) * uy; for (int i = 0; i < _n; i++) p[i] += d; }
-            double cut = L * (_k.Short || back ? .5 : .62);
-            for (int i = 0; i < _n; i++)
-            {
-                if (p[i] > cut) ta[i * 4 + 3] = 0;
-                if (_k.Tint is { Length: 3 } t) for (int c = 0; c < 3; c++) ta[i * 4 + c] = (byte)Math.Clamp(ta[i * 4 + c] * t[c], 0, 255);
-            }
-            var head = W(i => ta[i * 4 + 3] > 128);
-
-            // --- trous entre la tête, le cou et le col : couleur voisine, bordée d'un trait noir ---
-            var full = W(i => under[i * 4 + 3] > 128 || ra[i * 4 + 3] > 128 || head[i]); var filled = m.FillHoles(full);
-            var closed = m.CloseCross(full, _k.Folded ? 24 : PixelMask.Count(ribbon) > 1500 ? 16 : 11);
-            var hole = W(i => !full[i] && (closed[i] || filled[i]) && ((op[i] && p[i] > -L * .15 && (q[i] > -L * .1 || p[i] > L * .42 || filled[i]) && e[i] <= 2.8)
-                || ribbon[i] || (_k.Folded && op[i] && e[i] <= 2.2)));
-            if (!_k.Folded) { var h0 = hole; hole = W(i => h0[i] && (p[i] > L * .12 || ribbon[i] || back)); }
-            { var h0 = hole; var o7 = m.Open(h0, 7); hole = W(i => o7[i] || (filled[i] && h0[i])); }
-            var ok0 = W(i => op[i] && !gone[i] && V[i] > .3 && !hair[i] && !band[i]);
-            if (PixelMask.Any(hole) && PixelMask.Any(ok0))
-            {
-                var near = m.Nearest(ok0); var edge = m.Dilate(W(i => !full[i] && !hole[i]), 3); var grown = m.Dilate(hole, 2);
-                var put = new List<(int I, (byte, byte, byte) C)>();
-                for (int i = 0; i < _n; i++)
-                    if (grown[i] && under[i * 4 + 3] < 200 && op[i]) put.Add((i, hole[i] && edge[i] ? Ink : Median(ra, near, i, 10, .86)));
-                foreach (var (i, c) in put) { Paint(under, i, c); under[i * 4 + 3] = 255; }
-            }
-            // Épaule derrière le cou, que les cheveux d'Axel cachaient : le cou rejoint le col.
-            // Seulement s'il y a du vêtement plus loin derrière : sinon ce serait une bosse.
-            var solid = W(i => ra[i * 4 + 3] > 128 && vest[i] && !nape[i]); var bare = W(i => under[i * 4 + 3] <= 128 || nape[i]);
-            var slope = upright ? W(i =>
-            {
-                if (!op[i] || !bare[i] || q[i] <= 0 || q[i] >= L * 1.15 || p[i] <= L * .13) return false;
-                for (double t = 1; q[i] + t < L * 1.3; t++)
-                {
-                    int x = (int)Math.Round(i % _w - uy * t), y = (int)Math.Round(i / _w + ux * t);
-                    if (x < 0 || y < 0 || x >= _w || y >= m.H) return false;
-                    if (solid[y * _w + x]) return true;
-                }
-                return false;
-            }) : new bool[_n];
-            if (upright && tone is { } neck)
-                for (int i = 0; i < _n; i++)
-                {
-                    // Du bas du crâne jusqu'au col, en s'évasant vers les épaules.
-                    double ev = Math.Max(0, p[i] - L * .05) / L;
-                    if (p[i] > 0 && p[i] < L * .85 && (q[i] < L * (.30 + .45 * Math.Pow(ev, 1.5)) || slope[i]) && q[i] > -L * .12 && ra[i * 4 + 3] <= 128) { Paint(under, i, neck); under[i * 4 + 3] = 255; hole[i] = true; }
-                    if (nape[i] && !slope[i] && q[i] > L * (.36 + .62 * Math.Pow(ev, 1.2))) { ra[i * 4 + 3] = under[i * 4 + 3] = 0; gone[i] = true; }
-                }
-            var f = new byte[_n * 4]; Over(f, under); Over(f, ta); Over(f, ra);
-
-            // --- finition ---
-            bool[] Vis(int t = 128) => W(i => f[i * 4 + 3] > t);
-            {
-                // Trait bleu laissé au bord du ruban.
-                var near = m.Grow(ribbon, 15);
-                var blue = W(i => { if (f[i * 4 + 3] <= 40 || !near[i] || head[i]) return false; var (h, s, v) = PhotoCharacter.Hsv(f[i * 4], f[i * 4 + 1], f[i * 4 + 2]); return h is >= 185 and <= 330 && s > .12 && v > .12 && H[i] is >= 185 and <= 330; });
-                if (PixelMask.Any(blue))
-                {
-                    var g = m.Grow(blue, 3); blue = W(i => g[i] && f[i * 4 + 3] > 40 && near[i] && !head[i]);
-                    var ok = W(i => f[i * 4 + 3] > 40 && !blue[i] && vest[i] && Math.Max(f[i * 4], Math.Max(f[i * 4 + 1], f[i * 4 + 2])) > 64);
-                    if (PixelMask.Any(ok)) m.Smooth(f, blue, ok, 7);
-                }
-            }
-            Clean(f);
-            var vis = Vis(); var gl = m.Grow(W(i => glove[i] && !head[i]), 3); var around = m.Grow(W(i => gone[i] || hole[i]), 9);
-            var touch = W(i => around[i] && e[i] <= 2.3 && !gl[i] && p[i] > -L * .6);
-            var dense = m.BoxCount(vis, 13); var thick = m.OpenCross(vis, 2); var firm = W(i => (dense[i] >= 85 && thick[i]) || head[i]);
-            var cloth = m.Grow(vest5, 3); { var c0 = cloth; cloth = W(i => (c0[i] || arm[i]) && op[i] && !ribbon[i]); }
-            for (int i = 0; i < _n; i++) if (touch[i] && !firm[i] && !head[i] && !cloth[i]) f[i * 4 + 3] = 0;
-            var plus = W(i => touch[i] && firm[i] && !vis[i]);
-            if (PixelMask.Any(plus)) { m.Smooth(f, plus, W(i => vis[i] && !plus[i]), 3); for (int i = 0; i < _n; i++) if (plus[i]) f[i * 4 + 3] = 255; }
-            vis = Vis(); var rim = m.Dilate(W(i => !vis[i]), 2); rim = W(i => rim[i] && vis[i] && !head[i] && touch[i]);
-            for (int i = 0; i < _n; i++) if (rim[i]) Paint(f, i, Ink);
-            {
-                // Morceaux qui ne tiennent qu'à la tête, ou au corps par un fil.
-                var lb = m.Label(m.OpenCross(W(i => f[i * 4 + 3] > 128 && !head[i]), 3), out var sz);
-                if (sz.Length > 1)
-                {
-                    var good = m.Dilate(W(i => lb[i] > 0 && sz[lb[i]] >= 700), 6); var reach = m.Grow(W(i => gone[i] || hole[i]), 15);
-                    var loose = W(i => f[i * 4 + 3] > 128 && !head[i] && !good[i] && e[i] <= 2.6 && p[i] < L * .75 && reach[i]);
-                    for (int i = 0; i < _n; i++) if (loose[i]) f[i * 4 + 3] = 0;
-                    vis = Vis(); var d = m.Dilate(loose, 2); rim = W(i => d[i] && vis[i] && !head[i]);
-                    for (int i = 0; i < _n; i++) if (rim[i]) Paint(f, i, Ink);
-                }
-            }
-            {
-                // Trous percés dans la veste : pleins à l'origine, entourés de tissu ou à l'emplacement du ruban.
-                vis = Vis(); var fill = m.FillHoles(vis); var lb = m.Label(W(i => fill[i] && !vis[i] && op[i]), out var sz); var inRibbon = PixelMask.CountIn(lb, sz.Length, i => ribbon[i]);
-                for (int id = 1; id < sz.Length; id++)
-                {
-                    if (sz[id] >= 420 && inRibbon[id] <= sz[id] * .4) continue;
-                    var z = m.Grow(W(i => lb[i] == id), 7); { var z0 = z; z = W(i => z0[i] && op[i] && !head[i]); }
-                    var ok = W(i => vis[i] && !z[i] && !head[i] && Math.Max(f[i * 4], Math.Max(f[i * 4 + 1], f[i * 4 + 2])) > 60);
-                    if (!PixelMask.Any(ok)) continue;
-                    m.Smooth(f, z, ok, 4); for (int i = 0; i < _n; i++) if (z[i]) { f[i * 4 + 3] = 255; vis[i] = true; }
-                }
-            }
-            {
-                // Pointillés noirs au bord du cou.
-                bool Dark(int i) => f[i * 4] < 50 && f[i * 4 + 1] < 50 && f[i * 4 + 2] < 50;
-                var black = W(i => Dark(i) && vis[i] && touch[i] && !head[i] && !rim[i]); var lb = m.Label(black, out var sz);
-                var dots = W(i => lb[i] > 0 && sz[lb[i]] < 25); var ok = W(i => vis[i] && !black[i] && !head[i] && !rim[i]);
-                if (PixelMask.Any(dots) && PixelMask.Any(ok)) m.Smooth(f, dots, ok, 3);
-            }
-            Clean(f);
-            return f;
+            return Join(ra, vest, vest5, glove, glove73, arm, gone, locks, ribbon, keep, p, q, e, view, cx, cy, ax, ay, L);
         }
 
         /// <summary>Couleur médiane, autour du pixel, de la couleur valable la plus proche.</summary>

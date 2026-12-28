@@ -298,6 +298,8 @@ Il faut une IA d'images réglée dans **Réglages ➜ 🤖** : l'IA locale (mod�
 
 **Armes** : la case « 🗡️ Peut ramasser les armes » se trouve à la création, puis dans la liste des personnages créés, où elle se change à tout moment. À partir de Shiva, une seconde case, « ✊ Garde l'arme en main pour frapper », choisit entre garder l'arme et la lancer comme lui. Pour lancer une arme gardée en main : une direction + la touche de ramassage ; sans direction, il la pose.
 
+**Personnage créé sur le corps d'Axel avant la 1.0.2** : pour corriger son cou, cliquez sur « 🎨 Modifier les couleurs », puis directement sur « 💾 Enregistrer ces couleurs ». La photo n'est pas nécessaire.
+
 **Changer les couleurs plus tard** : dans la liste des personnages créés, cliquez sur « 🎨 Modifier les couleurs », choisissez peau, cheveux ou vêtements, puis « 💾 Enregistrer ces couleurs ». Ni la photo ni l'IA ne sont nécessaires. Le logiciel garde les têtes dessinées, pas la photo.
 
 ![La liste des personnages créés et la modification des couleurs](images/capture-photo-couleurs.png)
