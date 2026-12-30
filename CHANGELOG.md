@@ -5,6 +5,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [1.0.3] - 2026-12-30
+
+### Corrigé
+- 🧍 **Cou trop fin et tête mal placée sur le corps d'Axel** : le personnage a maintenant un cou large, de la nuque au col, à la carrure d'Axel. La tête, un peu plus grande et plus en arrière, a le menton à la hauteur de celui d'Axel et la même inclinaison, front en avant ; un trait net sépare la mâchoire du cou. Elle remplit l'espace entre les deux côtés du col comme celle d'Axel, et la peau du cou touche le col, avec le relief du dessin d'origine. Le haut du crâne n'est plus coupé sur les images de garde, et la veste ne remonte plus le long du visage.
+- Un personnage déjà créé se met à jour sans reprendre la photo : « 🎨 Modifier les couleurs », puis « 💾 Enregistrer ces couleurs ».
+
+### À savoir
+- Les poses où le corps est plié en avant gardent le raccord de la 1.0.2.
+
 ## [1.0.2] - 2026-12-28
 
 ### Corrigé

@@ -131,6 +131,20 @@ public class PhotoCharacterTests
     }
 
     [Fact]
+    public void Cou_large_sur_le_corps_d_Axel()
+    {
+        // Mèches blondes d'Axel autour de la nuque : une fois retirées, c'est de la peau qui doit rester, pas du vide.
+        var px = new byte[300 * 300 * 4];
+        for (int i = 0; i < 300 * 300; i++) { px[i * 4] = 240; px[i * 4 + 1] = 180; px[i * 4 + 2] = 20; px[i * 4 + 3] = 255; }
+        var pc = new PhotoCharacter(PhotoColors.Default, Heads(), PhotoHeads.FindMarks(Heads()));
+        var r = pc.Paint(PhotoCharacter.BodyOutfit + "/axel_anim0000", new RgbaImage(300, 300, px, premultiplied: false));
+        int o = (160 * 300 + 130) * 4; var skin = PhotoColors.Default.Skin;
+        // Peau éclairée, ou dans l'ombre de la mâchoire.
+        Assert.Equal(255, r.Pixels[o + 3]); double k = r.Pixels[o] / (double)skin.R; Assert.InRange(k, .7, 1.01);
+        Assert.InRange(r.Pixels[o + 1] / (double)skin.G, k - .02, k + .02); Assert.InRange(r.Pixels[o + 2] / (double)skin.B, k - .02, k + .02);
+    }
+
+    [Fact]
     public void Image_sans_repere_inchangee_et_taille_gardee()
     {
         var pc = new PhotoCharacter(PhotoColors.Default, Heads(), PhotoHeads.FindMarks(Heads())); var img = Head(300);

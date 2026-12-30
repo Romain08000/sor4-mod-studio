@@ -8,21 +8,75 @@ public sealed partial class PhotoCharacter
         private byte[] Join(byte[] ra, bool[] vest, bool[] vest5, bool[] glove, bool[] glove73, bool[] arm, bool[] gone, bool[] locks, bool[] ribbon, bool[] keep,
             double[] p, double[] q, double[] e, HeadView view, double cx, double cy, double ax, double ay, double L)
         {
-            var m = _m; var op = _op; double ux = ax / L, uy = ay / L; bool back = view == HeadView.Back;
+            var m = _m; var op = _op; double ux = ax / L, uy = ay / L; bool back = view == HeadView.Back, bent = view == HeadView.Down;
+            double size = bent ? 1.04 : back ? 1.1 : 1.14; // taille de la tête par rapport à celle d'Axel
             bool[] W(Func<int, bool> f) => m.Where(f);
 
             // --- tête et cou dessinés ---
             var hm = _p._marks[view]; var img = _p._heads[view]; var px = cx; var py = cy;
-            double hx = (hm.X2 - hm.X1) * img.Width, hy = (hm.Y2 - hm.Y1) * img.Height, hl = Math.Sqrt(hx * hx + hy * hy), scale = L * 1.04 / hl;
+            double hx = (hm.X2 - hm.X1) * img.Width, hy = (hm.Y2 - hm.Y1) * img.Height, hl = Math.Sqrt(hx * hx + hy * hy), scale = L * size / hl;
             if (!_k.Special)
             {
                 // Taille constante d'une image à l'autre ; le menton bouge moins que le crâne.
-                double k0 = 63 * 1.04 / hl, k1 = k0 * Math.Clamp(scale / k0, .95, 1.05), d = L * .5 * (1 - k1 / scale) * .5; px += ux * d; py += uy * d; scale = k1;
+                double k0 = 63 * size / hl, k1 = k0 * Math.Clamp(scale / k0, .95, 1.05), d = L * .5 * (1 - k1 / scale) * .5; px += ux * d; py += uy * d; scale = k1;
             }
-            var ta = _p.DrawHead(_w, m.H, view, px + .5, py + .5, scale, Math.Atan2(ay, ax) - Math.Atan2(hy, hx), _p.Necked(view));
+            // Axel porte la tête en arrière et enfoncée dans les épaules ; posée sur ses seuls repères, la nouvelle flotte devant le col. Corps plié : elle reste sur ses repères.
+            double nx = -uy, ny = ux, sink = bent ? 0 : back ? .05 : .01, rear = bent || back || view == HeadView.Front ? 0 : .09;
+            px += (ux * sink + nx * rear) * L; py += (uy * sink + ny * rear) * L;
+            // Axel avance le front et rentre le menton ; les têtes dessinées regardent droit devant.
+            double tilt = view == HeadView.ThreeQuarter ? 9 * Math.PI / 180 : 0;
+            byte[] Draw() => _p.DrawHead(_w, m.H, view, px + .5, py + .5, scale, Math.Atan2(ay, ax) - Math.Atan2(hy, hx) + tilt, _p.Necked(view));
+            var ta = Draw();
+            {
+                // L'image du jeu s'arrête juste au-dessus des cheveux d'Axel : la tête descend un peu plutôt que d'être coupée.
+                int top = 0; while (top < _n && ta[top * 4 + 3] < 128) top++;
+                int cut = Margin + 2 - top / _w; if (cut > 0 && cut < L * .15 && uy > .5) { py += cut; sink += cut / L; ta = Draw(); }
+            }
             if (_k.Tint is { Length: 3 } t) for (int i = 0; i < _n; i++) for (int c = 0; c < 3; c++) ta[i * 4 + c] = (byte)Math.Clamp(ta[i * 4 + c] * t[c], 0, 255);
             // Sous la mâchoire, qui remonte vers l'oreille, c'est le cou.
-            var neck = W(i => p[i] > L * (back ? .3 : .53 - .36 * Math.Clamp((q[i] + L * .02) / (L * .36), 0, 1)));
+double ct = Math.Cos(tilt), st = Math.Sin(tilt), zoom = bent ? 1 : size;
+            double P(int i) => ((p[i] - L * sink) * ct + (q[i] - L * rear) * st) / zoom; double Q(int i) => ((q[i] - L * rear) * ct - (p[i] - L * sink) * st) / zoom;
+            var neck = W(i => P(i) > L * (back ? .3 : .53 - .36 * Math.Clamp((Q(i) + L * .02) / (L * .36), 0, 1)));
+
+            // --- cou large comme celui d'Axel : de la nuque au col, derrière la tête dessinée ---
+            var thick = new bool[_n];
+            if (!_k.Short && !bent)
+            {
+                bool both = back || view == HeadView.Front; var drawn = W(i => ta[i * 4 + 3] > 128 && !neck[i]); var under = m.Dilate(drawn, Math.Max(2, (int)(L * .1)));
+                // Entre la tête et le col, tout est de la peau : on avance vers la nuque jusqu'à toucher la veste.
+                bool Collar(int i)
+                {
+                    for (int k = 1; k < L * .75; k++)
+                    {
+                        int x = (int)Math.Round(i % _w + nx * k), y = (int)Math.Round(i / _w + ny * k); if (x < 0 || y < 0 || x >= _w || y >= m.H) return false;
+                        if (vest5[y * _w + x]) return true;
+                    }
+                    return false;
+                }
+                var near5 = m.Dilate(ribbon, 3); // sous le ruban du bandeau, c'est la veste
+                thick = W(i =>
+                {
+                    double a = p[i] / L, b = (both ? Math.Abs(q[i]) : q[i]) / L; if (!op[i] || drawn[i] || a < -.12 || a > 1.05) return false;
+                    if (!both && b > 0 && b < .95 && a > -.1 + .5 * Math.Max(0, b - .4) && !vest5[i] && !near5[i] && Collar(i)) return true;
+                    if (a < .02) return false;
+                    return b > -.05 && b < (both ? .24 : .36) + Math.Max(0, a - .1) * .75;
+                });
+                {
+                    // Bords lissés, et seulement la peau qui touche la tête : pas de tache isolée sur la veste.
+                    var t0 = m.Open(m.CloseCross(thick, 2), 5); var t1 = thick; var lb = m.Label(W(i => t0[i] && (t1[i] || !vest5[i]) && op[i] && !drawn[i]), out var z);
+                    var by = m.Dilate(drawn, 3); var hit = PixelMask.CountIn(lb, z.Length, i => by[i]); thick = W(i => lb[i] > 0 && hit[lb[i]] > 4);
+                }
+                // La peau visible du cou d'Axel garde son relief ; ailleurs (cheveux, barbe), teinte unie.
+                var own = m.Open(W(i => op[i] && H[i] is >= 5 and <= 27 && S[i] > .6 && V[i] > .35), 3);
+                for (int i = 0; i < _n; i++) if (thick[i]) { neck[i] = true; Set(ta, i, _p._c.Skin, SkinRamp, under[i] ? .66 : own[i] ? Math.Max(.5, V[i]) : .9); ta[i * 4 + 3] = 255; }
+            }
+
+            if (!bent && !back)
+            {
+                // Trait de la mâchoire, du menton à l'oreille : sans lui, le visage se fond dans le cou et la tête paraît enfoncée.
+                var skin = m.Dilate(W(i => neck[i] && ta[i * 4 + 3] > 128), 2);
+                for (int i = 0; i < _n; i++) if (skin[i] && !neck[i] && ta[i * 4 + 3] > 128 && Q(i) < L * .3) { Paint(ta, i, Ink); ta[i * 4 + 3] = 255; }
+            }
 
             // --- corps gardé : vêtement avec son trait, bras, torse ---
             var near = m.Grow(vest5, 9); var cloth = W(i => op[i] && !ribbon[i] && !locks[i] && (vest5[i] || (near[i] && (vest[i] || V[i] < .2))));
@@ -60,9 +114,18 @@ public sealed partial class PhotoCharacter
             var head = W(i => ta[i * 4 + 3] > 128 && (!neck[i] || p[i] < L * low && (op[i] || p[i] < L * .6) && !(ribbon[i] && p[i] > L * .5)));
             if (!shoulder) { var b0 = body; body = W(i => b0[i] && !(cloth[i] && head[i] && !neck[i])); }
 
+            if (PixelMask.Any(thick))
+            {
+                var lb = m.Label(W(i => cloth[i] && body[i] && vest5[i]), out var z); var by = m.Dilate(thick, 2); var hit = PixelMask.CountIn(lb, z.Length, i => by[i]); var b0 = body;
+                var chip = W(i => lb[i] > 0 && z[lb[i]] < L * L * .014 && hit[lb[i]] > 3); body = W(i => b0[i] && !chip[i]);
+                for (int i = 0; i < _n; i++) if (chip[i]) { thick[i] = neck[i] = head[i] = old[i] = true; Set(ta, i, _p._c.Skin, SkinRamp, .66); ta[i * 4 + 3] = 255; }
+            }
+
             // --- veste refermée derrière la nuque, là où les cheveux la cachaient ---
             var all = W(i => body[i] || head[i]); var closed = m.CloseDisc(all, L * .34); var full = m.FillHoles(all); var shut = m.FillHoles(W(i => closed[i] || all[i])); var reach = m.Grow(old, 7);
             var fill = W(i => !all[i] && reach[i] && e[i] <= 2.8 && ((closed[i] && p[i] > L * .1) || (full[i] && op[i])) || (!all[i] && ribbon[i] && (closed[i] || shut[i])));
+            // La veste ne remonte pas le long du visage.
+            if (view == HeadView.ThreeQuarter) { var f0 = fill; fill = W(i => f0[i] && !(p[i] < L * .22 && e[i] <= 1.7)); }
             var f = new byte[_n * 4];
             var source = W(i => body[i] && (vest5[i] || flesh[i])); var lining = new bool[_n];
             // Ruban posé sur le dos : la veste continue dessous, dans sa teinte éclairée.
@@ -70,7 +133,7 @@ public sealed partial class PhotoCharacter
             if (PixelMask.Any(source)) { var to = m.Nearest(source); for (int i = 0; i < _n; i++) if (fill[i]) { lining[i] = to[i] >= 0 && !flesh[to[i]]; Paint(f, i, over[i] ? Median(ra, clear ?? to, i, clear == null ? 6 : 12, 1) : Median(ra, to, i, 6, .8)); f[i * 4 + 3] = 255; } }
             {
                 // Le trait du cou s'efface là où il touche la peau du torse ou des épaules.
-                var by = m.Dilate(flesh, 5); bool Dark(int i) => ta[i * 4] < 110 && ta[i * 4 + 1] < 80;
+                var by = m.Dilate(W(i => flesh[i] || thick[i]), 5); bool Dark(int i) => ta[i * 4] < 110 && ta[i * 4 + 1] < 80;
                 var ink = W(i => head[i] && neck[i] && by[i] && p[i] > L * .2 && Dark(i)); ink = m.Grow(ink, 3);
                 var plain = W(i => head[i] && neck[i] && !ink[i] && !Dark(i));
                 if (PixelMask.Any(plain)) { var to = m.Nearest(plain); var t0 = (byte[])ta.Clone(); for (int i = 0; i < _n; i++) if (ink[i] && head[i] && neck[i]) { Paint(ta, i, Median(t0, to, i, 2, 1)); ta[i * 4 + 3] = 255; } }
@@ -85,6 +148,9 @@ public sealed partial class PhotoCharacter
             vis = W(i => f[i * 4 + 3] > 128); var rim = m.Dilate(W(i => !vis[i]), 2); var beside = m.Dilate(W(i => lining[i] && !ribbon[i]), 2); var meat = m.Dilate(flesh, 3);
             for (int i = 0; i < _n; i++)
                 if (vis[i] && touch[i] && !face[i] && (rim[i] || (beside[i] && head[i] && !fill[i] && !meat[i] && p[i] < L * .75))) { Paint(f, i, Ink); f[i * 4 + 3] = 255; }
+            // Trait entre le cou et le col : celui du jeu quand il existe, sinon un trait fin.
+            var hem = m.Dilate(W(i => body[i] && vest5[i]), 2); var edge = m.Dilate(W(i => body[i] && vest5[i]), 6);
+            for (int i = 0; i < _n; i++) if (thick[i] && head[i] && !body[i] && !face[i] && vis[i] && (hem[i] || (edge[i] && V[i] < .2))) Paint(f, i, Ink);
             dense = m.BoxCount(vis, 3);
             for (int i = 0; i < _n; i++)
                 if (!vis[i] && touch[i] && dense[i] > 0) { int a = dense[i] * 255 / 9; if (a > f[i * 4 + 3]) { Paint(f, i, Ink); f[i * 4 + 3] = (byte)a; } }
