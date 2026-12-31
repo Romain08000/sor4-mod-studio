@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [1.3.4] - 2026-12-31
+
+### Corrigé
+- 🚪 **Entrée de la porte défoncée** : le mur peint autour de la porte s'arrêtait au-dessus du sol et semblait flotter. Il descend maintenant jusqu'au sol, avec deux marches sous la porte. Les niveaux déjà installés sont mis à jour au démarrage du logiciel, jeu fermé.
+
 ## [1.3.3] - 2026-12-31
 
 ### Corrigé

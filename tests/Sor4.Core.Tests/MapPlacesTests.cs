@@ -100,4 +100,16 @@ public class MapPlacesTests
             Assert.False(Painted(x + (f.FacingLeft ? -60 : 60)));                   // rien devant
         }
     }
+
+    [Fact]
+    public void LEntreeDeLaPorteDescendJusquAuSol()
+    {
+        int w = NewMapBuilder.WidthFor(2), h = MapImage.StandardHeight;
+        var img = new RgbaImage(w, h, Enumerable.Repeat((byte)200, w * h * 4).ToArray(), premultiplied: false);
+        var s = Spec("toits de la ville", StopEvent.DoorBreak);
+        var b = MapSupports.Paint(img, s); int x = MapEffects.DoorwaysPx(s)[0], floor = h - s.FloorTopPx;
+        foreach (int px in new[] { x - 200, x + 80, x + 350 })            // pan gauche, sous la porte, pan droit
+            for (int y = floor - 100; y <= floor; y++)
+                Assert.False(b.Pixels.AsSpan((y * w + px) * 4, 3).SequenceEqual(img.Pixels.AsSpan((y * w + px) * 4, 3)) && b.Pixels.AsSpan(((y + 1) * w + px) * 4, 3).SequenceEqual(img.Pixels.AsSpan(((y + 1) * w + px) * 4, 3)), $"vide sous l'entrée en {px},{y}");
+    }
 }

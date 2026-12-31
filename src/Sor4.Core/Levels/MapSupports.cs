@@ -173,14 +173,17 @@ public static class MapSupports
     private static void Doorway(Canvas c, double x, double foot, RgbaImage wall)
     {
         double hinge = x - 42, sill = foot - 87, openW = 240, openH = 480, top = sill - openH;
-        double wl = hinge - 190, wr = hinge + openW + 190, wt = top - 230;
-        c.Shadow(Box(wl + 14, sill - 6, wr - wl, 26, 10), 0.35);                         // ombre au pied du mur
-        c.Wall(wall, wl, wt, wr - wl, sill - wt);                                          // pan de mur du lieu
+        double wl = hinge - 190, wr = hinge + openW + 190, wt = top - 230, ground = foot + 4;   // le mur descend jusqu'au sol : arrêté au seuil, il flottait 70 px au-dessus
+        c.Shadow(Box(wl + 14, ground - 6, wr - wl, 26, 10), 0.35);                         // ombre au pied du mur
+        c.Wall(wall, wl, wt, wr - wl, ground - wt);                                          // pan de mur du lieu
         c.Shape(Box(wl - 24, wt - 34, wr - wl + 48, 40, 4), Wall, WallLight);              // corniche
-        c.Shape(Box(wl - 10, sill - 34, wr - wl + 20, 34, 3), Wall, WallLight);            // soubassement
+        c.Shape(Box(wl - 10, ground - 34, wr - wl + 20, 34, 3), Wall, WallLight);            // soubassement
         c.Shape(Box(hinge - 26, top - 30, openW + 52, openH + 30, 3), Frame, FrameLight);  // encadrement
         c.Shape(Box(hinge, top, openW, openH, 2), Dark, DarkLight, ink: false);            // ouverture sombre (couloir)
         c.Shape(Box(hinge - 40, sill - 14, openW + 80, 16, 3), Wall, WallLight);           // seuil
+        double step = (ground - sill) / 2;                                                 // deux marches, du seuil au sol
+        c.Shape(Box(hinge - 40, sill, openW + 80, step + 2, 3), Wall, WallLight);
+        c.Shape(Box(hinge - 70, sill + step, openW + 140, step + 6, 3), Wall, WallLight);
         double lx = hinge + openW / 2, ly = top - 120;                                     // applique au-dessus de l'entrée
         c.Glow(lx, ly + 30, 260, (255, 196, 110), 0.30);
         c.Shape(Box(lx - 34, ly - 16, 68, 14, 4), Frame, FrameLight);
