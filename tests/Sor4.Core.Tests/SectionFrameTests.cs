@@ -17,6 +17,20 @@ public class SectionFrameTests
         Assert.Equal(("un dojo en bois", (string?)null), SectionFrame.SplitVehicles("un dojo en bois"));
     }
 
+    [Theory]
+    [InlineData("Un large boulevard commerçant de nuit", true)]
+    [InlineData("Une ruelle urbaine étroite pavée de briques, encombrée de poubelles", true)]
+    [InlineData("La piste de danse d'une discothèque branchée, avec un bar", false)]
+    [InlineData("Un quai de station de métro souterrain", false)]
+    [InlineData("Un salon, avec vue sur la rue", false)]
+    public void SeulesLesRuesOntUnTrottoir(string scene, bool street)
+    {
+        Assert.Equal(street, SectionFrame.IsStreet(scene));
+        Assert.Equal(!street, SectionFrame.DraftPrompt(scene, 0, null, 7).Contains("sans trottoir")); Assert.Equal(!street, SectionFrame.FinalPrompt(scene, null).Contains("sans trottoir"));
+        // Une seule teinte sous le mur hors des rues.
+        var s = SectionFrame.Sketch(0.7, 40, 100, street); Assert.Equal(!street, s.Pixels[(80 * 40 + 5) * 4] == s.Pixels[(97 * 40 + 5) * 4]);
+    }
+
     [Fact]
     public void LesFenetresCouvrentLaCarteEtSeChevauchent()
     {

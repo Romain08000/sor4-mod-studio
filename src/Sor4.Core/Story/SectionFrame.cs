@@ -54,6 +54,18 @@ public static class SectionFrame
         "À l'extrême gauche et à l'extrême droite de l'image : seulement un pan de mur simple, de la matière du lieu, avec un montant vertical, et le sol vide devant. " +
         "Les objets sont entiers et groupés au centre de l'image. La limite entre le mur et le sol est une ligne horizontale droite d'un bord à l'autre.";
 
+    /// <summary>
+    /// Rue avec trottoir et chaussée ? Jugé sur le début de la description. Partout ailleurs, un seul sol : le croquis de rue
+    /// mettait une bordure et une chaussée dans une discothèque (31/12/2026).
+    /// </summary>
+    public static bool IsStreet(string scene) => Regex.IsMatch(scene.Split(',')[0], @"\b(rue|ruelle|boulevard|avenue|trottoir|route|carrefour|faubourg|parking)s?\b", Rx);
+
+    const string LayoutOneFloor =
+        "L'image 0 est un croquis de mise en page : garde exactement ses proportions. Zone du haut : un mur plat du lieu, vu de face, fermé sur toute la largeur, sans passage qui s'enfonce, richement meublé et équipé comme ce lieu l'exige, peint en détail du haut de l'image jusqu'à la ligne. " +
+        "Zone du bas : un seul sol plat, vide, de la matière propre à ce lieu, identique jusqu'au bas de l'image, sans trottoir, sans bordure, sans marche ni chaussée. Remplace chaque aplat par une peinture détaillée. ";
+
+    static string Ground(string scene) => IsStreet(scene) ? "Le trottoir et le sol passent" : "Le sol, d'un seul niveau jusqu'au bas de l'image, sans trottoir ni bordure, passe";
+
     const string Layout =
         "L'image 0 est un croquis de mise en page : garde exactement ses proportions. Zone du haut : une façade ou un mur plat, vu de face, fermé sur toute la largeur, sans rue ni passage qui s'enfonce, peint en détail du haut de l'image jusqu'à la ligne. " +
         "Zone du milieu : le trottoir ou le sol, vide. Zone du bas : la chaussée ou le bord du sol, vide. Remplace chaque aplat par une peinture détaillée. ";
@@ -62,12 +74,12 @@ public static class SectionFrame
     /// Croquis donné avec chaque brouillon : mur, sol, bord du sol. Sans lui, l'IA de Cloudflare posait le pied des murs vers 80 à 87 % de la hauteur,
     /// alors que les personnages marchent à partir de 70 % (essais du 28/12/2026).
     /// </summary>
-    public static RgbaImage Sketch(double floorLine, int w = 504, int h = 368)
+    public static RgbaImage Sketch(double floorLine, int w = 504, int h = 368, bool street = true)
     {
         var px = new byte[w * h * 4]; int a = (int)(h * floorLine), b = (int)(h * (floorLine + (1 - floorLine) * 0.6));
         for (int y = 0; y < h; y++)
         {
-            var (r, g, bl) = Math.Abs(y - a) < 2 || Math.Abs(y - b) < 2 ? (20, 20, 26) : y < a ? (112, 104, 118) : y < b ? (150, 140, 132) : (62, 62, 76);
+            var (r, g, bl) = Math.Abs(y - a) < 2 || (street && Math.Abs(y - b) < 2) ? (20, 20, 26) : y < a ? (112, 104, 118) : y < b || !street ? (150, 140, 132) : (62, 62, 76);
             for (int x = 0; x < w; x++) { int i = (y * w + x) * 4; px[i] = (byte)r; px[i + 1] = (byte)g; px[i + 2] = (byte)bl; px[i + 3] = 255; }
         }
         return new RgbaImage(w, h, px, false);
@@ -110,7 +122,7 @@ public static class SectionFrame
     {
         var (place, vehicle) = SplitVehicles(scene);
         string focus = SectionMap.Focus[(int)((part + seed % SectionMap.Focus.Length) % SectionMap.Focus.Length)];
-        return Layout + StoryGenerator.ImagePrompt(place, 0, 1, style) + Borders + " " + focus +
+        return (IsStreet(scene) ? Layout : LayoutOneFloor) + StoryGenerator.ImagePrompt(place, 0, 1, style) + Borders + " " + focus +
                (vehicle != null && part % 3 == 1 ? $" Au centre, devant le mur : un seul véhicule ({vehicle}) garé, entier, vu de profil." : "");
     }
 
@@ -120,7 +132,7 @@ public static class SectionFrame
     public static string FinalPrompt(string scene, string? style) =>
         "Redessine l'image 0 à l'identique, plus nette et plus détaillée : même cadrage, mêmes objets aux mêmes places, même hauteur du sol, mêmes couleurs et même lumière. " +
         "Chaque large bande verticale unie est un pilier en pierre ou en béton, usé et détaillé, posé contre la façade du sol jusqu'en haut de l'image. " +
-        "Le trottoir et le sol passent devant les piliers sans aucune coupure ; là où le sol est lisse, peins le même sol usé que sur les côtés, sans motif symétrique. " + StoryGenerator.ImagePrompt(SplitVehicles(scene).Scene, 0, 1, style);
+        Ground(scene) + " devant les piliers sans aucune coupure ; là où le sol est lisse, peins le même sol usé que sur les côtés, sans motif symétrique. " + StoryGenerator.ImagePrompt(SplitVehicles(scene).Scene, 0, 1, style);
 
     /// <summary>Début du sol commun sous la limite du mur (px) : le pied des objets posés contre la façade reste celui de leur image.</summary>
     public const int CommonFloorBelow = 50;

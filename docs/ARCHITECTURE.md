@@ -275,6 +275,7 @@ SOR4ModStudio.sln
 
 ## Consigne d'image courte et sol aligné (0.3.2)
 
+- Sol selon le lieu (1.3.2) : `SectionFrame.IsStreet` lit le début de la description ; hors des rues, croquis sans bordure et consigne `LayoutOneFloor`.
 - IA locale (1.3.1) : `SectionsAsync` suit `FramedAsync`, comme Cloudflare, dès que `SeamModelAsync()` trouve le 9B ou le 4B ; tronçons `MapPainter.LocalFrame` (1 920 x 1 408), `SectionMap.MaxSections` = 24 en automatique. `SeamsAsync` ne sert plus que pour un modèle inconnu.
 - `Story/MapPainter.cs` (cœur) : `SectionsAsync` (tronçons ➜ `AlignFloor` ➜ `Harmonize` ➜ `Stitch` ➜ `SeamsAsync` ➜ `ToMap` ➜ `FinishAsync` si qualité haute). `App/AiMaps.cs` n'est plus qu'un appel ; `HdStrength`, `HdStrengthOverFlux` et `HdDetail` y sont déplacés.
 - `StoryGenerator.ImagePrompt` : « Lieu : … » puis « le lieu est désert » au début, puis `ViewPrompt` (vue de face, mur parallèle, sol au tiers bas aux joints parallèles au bas de l'image, sol jusqu'au pied du mur, sans voie, eau ni tranchée), le style (`StylePrompt`), `QualityPrompt`, `NoLetters` (tubes lumineux sans lettres, pas d'affiches), plus `ShopFronts` (stores en toile unis) si `IsShopStreet` — ajouté partout, il changeait une discothèque en rue de bars ; nommer un « bandeau » ou nier « aucun mot nulle part » fait au contraire revenir les lettres). Environ 1 600 caractères au lieu de 2 750 : la fin des longues consignes était ignorée.

@@ -73,7 +73,7 @@ public sealed class MapPainter(AiClient client, Action<string> busy, Action<stri
     {
         var drafts = new List<RgbaImage>();
         var (sw, sh) = FrameSize; var (dw, dh) = SectionFrame.DraftSize(SectionMap.SectionWidth(sw, sh));
-        byte[] sketch = TextureCodec.EncodePng(SectionFrame.Sketch(ChainedMap.FloorLine, 504, Math.Max(64, 504 * dh / dw)));
+        byte[] sketch = TextureCodec.EncodePng(SectionFrame.Sketch(ChainedMap.FloorLine, 504, Math.Max(64, 504 * dh / dw), SectionFrame.IsStreet(scene)));
         for (int i = 0; i < n; i++)
         {
             busy($"✨ {Prefix(title)}brouillon {i + 1} sur {n}…");

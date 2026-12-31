@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [1.3.2] - 2026-12-31
+
+### Corrigé
+- 🕺 **Sol des cartes peintes par l'IA** (locale et Cloudflare) : seules les rues ont un trottoir et une chaussée. Une discothèque, un entrepôt ou une station de métro ont maintenant un seul sol, et un mur plus meublé.
+
 ## [1.3.1] - 2026-12-31
 
 ### Corrigé
