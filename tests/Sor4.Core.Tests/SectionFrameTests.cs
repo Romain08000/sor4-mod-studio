@@ -31,6 +31,23 @@ public class SectionFrameTests
         var s = SectionFrame.Sketch(0.7, 40, 100, street); Assert.Equal(!street, s.Pixels[(80 * 40 + 5) * 4] == s.Pixels[(97 * 40 + 5) * 4]);
     }
 
+    [Theory]
+    [InlineData("Les toits plats de gratte-ciels, dominant l'horizon nocturne", true)]
+    [InlineData("Un vaste chantier de construction en plein air", true)]
+    [InlineData("Des quais de chargement rouillés au bord d'un fleuve sombre", true)]
+    [InlineData("Un quai de station de métro souterrain carrelé de blanc", false)]
+    [InlineData("L'étage supérieur d'une tour ultra-moderne", false)]
+    [InlineData("Une ruelle sur les toits", false)]
+    public void LesLieuxACielOuvertNontNiPieceNiMeubles(string scene, bool outdoor)
+    {
+        Assert.Equal(outdoor, SectionFrame.IsOutdoor(scene));
+        for (int part = 0; part < 6 && !SectionFrame.IsStreet(scene); part++)
+        {
+            string p = SectionFrame.DraftPrompt(scene, part, null, 7);
+            Assert.Equal(outdoor, p.Contains("à ciel ouvert")); Assert.DoesNotContain("meubl", p); Assert.DoesNotContain("mobilier", p); Assert.DoesNotContain("étagères", p);
+        }
+    }
+
     [Fact]
     public void LesFenetresCouvrentLaCarteEtSeChevauchent()
     {

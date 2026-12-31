@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [1.3.3] - 2026-12-31
+
+### Corrigé
+- 🏙️ **Décor des cartes peintes par l'IA** (locale et Cloudflare) : la 1.3.2 ajoutait des bibliothèques et des bureaux là où ils n'ont rien à faire (quai de métro, toits). Les lieux à ciel ouvert ont maintenant un vrai décor extérieur, et les lieux fermés seulement les équipements qui leur sont propres.
+
 ## [1.3.2] - 2026-12-31
 
 ### Corrigé

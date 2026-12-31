@@ -60,8 +60,20 @@ public static class SectionFrame
     /// </summary>
     public static bool IsStreet(string scene) => Regex.IsMatch(scene.Split(',')[0], @"\b(rue|ruelle|boulevard|avenue|trottoir|route|carrefour|faubourg|parking)s?\b", Rx);
 
+    /// <summary>
+    /// Lieu à ciel ouvert, hors rue ? « Richement meublé » remplissait les toits et le quai du métro de bibliothèques (31/12/2026) :
+    /// dehors, le fond est un décor extérieur ; dedans, seulement ce que la description cite.
+    /// </summary>
+    public static bool IsOutdoor(string scene) => !IsStreet(scene) && !Regex.IsMatch(scene, @"\b(souterraine?|station|métro|gare|intérieur)s?\b", Rx) &&
+        Regex.IsMatch(scene, @"\b(plein air|ciel ouvert|toits?|toitures?|docks?|quais?|ports?|fleuve|rivière|plage|jungle|forêt|jardins?|parcs?|ponts?|chantiers?|ruines|désert|cimetière)\b", Rx);
+
+    const string Outside =
+        "L'image 0 est un croquis de mise en page : garde exactement ses proportions. Zone du haut : le décor extérieur de ce lieu, à ciel ouvert, vu de face, aligné sur toute la largeur jusqu'à la ligne, avec le ciel au-dessus. " + OneFloor;
+
     const string LayoutOneFloor =
-        "L'image 0 est un croquis de mise en page : garde exactement ses proportions. Zone du haut : un mur plat du lieu, vu de face, fermé sur toute la largeur, sans passage qui s'enfonce, richement meublé et équipé comme ce lieu l'exige, peint en détail du haut de l'image jusqu'à la ligne. " +
+        "L'image 0 est un croquis de mise en page : garde exactement ses proportions. Zone du haut : un mur plat du lieu, vu de face, fermé sur toute la largeur, sans passage qui s'enfonce, garni des éléments cités dans la description et des équipements propres à ce type de lieu, qui le rendent reconnaissable au premier regard, peint en détail du haut de l'image jusqu'à la ligne. " + OneFloor;
+
+    const string OneFloor =
         "Zone du bas : un seul sol plat, vide, de la matière propre à ce lieu, identique jusqu'au bas de l'image, sans trottoir, sans bordure, sans marche ni chaussée. Remplace chaque aplat par une peinture détaillée. ";
 
     static string Ground(string scene) => IsStreet(scene) ? "Le trottoir et le sol passent" : "Le sol, d'un seul niveau jusqu'au bas de l'image, sans trottoir ni bordure, passe";
@@ -121,10 +133,26 @@ public static class SectionFrame
     public static string DraftPrompt(string scene, int part, string? style, long seed)
     {
         var (place, vehicle) = SplitVehicles(scene);
-        string focus = SectionMap.Focus[(int)((part + seed % SectionMap.Focus.Length) % SectionMap.Focus.Length)];
-        return (IsStreet(scene) ? Layout : LayoutOneFloor) + StoryGenerator.ImagePrompt(place, 0, 1, style) + Borders + " " + focus +
+        bool street = IsStreet(scene), outdoor = IsOutdoor(scene); var list = street ? SectionMap.Focus : PlaceFocus;
+        string focus = list[(int)((part + seed % list.Length) % list.Length)];
+        return (street ? Layout : outdoor ? Outside : LayoutOneFloor) + StoryGenerator.ImagePrompt(place, 0, 1, style) + (outdoor ? OutsideBorders : Borders) + " " + focus +
                (vehicle != null && part % 3 == 1 ? $" Au centre, devant le mur : un seul véhicule ({vehicle}) garé, entier, vu de profil." : "");
     }
+
+    const string OutsideBorders =
+        " Aucune pièce, aucun plafond. À l'extrême gauche et à l'extrême droite de l'image : un élément simple et vertical du lieu, et le sol vide devant. " +
+        "Les objets sont entiers et groupés au centre de l'image. La limite entre le décor et le sol est une ligne horizontale droite d'un bord à l'autre.";
+
+    /// <summary>Ce qui distingue chaque tronçon hors des rues : jamais de « mobilier » ni d'« étagères », que l'IA dessinait partout.</summary>
+    static readonly string[] PlaceFocus =
+    {
+        "Au centre : l'élément le plus typique cité dans la description, en grand, bien éclairé.",
+        "Au centre : une vue large du lieu, avec plusieurs éléments cités dans la description.",
+        "Au centre : des objets propres à ce lieu, groupés contre le fond.",
+        "Au centre : une partie plus sombre et technique du lieu, avec canalisations, grilles ou câbles.",
+        "Au centre : un autre élément cité dans la description, sous une lumière forte et colorée.",
+        "Au centre : les matières et les détails propres à ce lieu, usés, avec des lampes.",
+    };
 
     static readonly string[] Pillars = { "en pierre usée", "en béton fissuré", "en briques sombres", "en pierre de taille" };
 

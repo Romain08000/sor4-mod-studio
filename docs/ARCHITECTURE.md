@@ -275,6 +275,7 @@ SOR4ModStudio.sln
 
 ## Consigne d'image courte et sol aligné (0.3.2)
 
+- Décor selon le lieu (1.3.3) : `SectionFrame.IsOutdoor` choisit la consigne `Outside` et `OutsideBorders` ; `PlaceFocus` remplace `SectionMap.Focus` hors des rues.
 - Sol selon le lieu (1.3.2) : `SectionFrame.IsStreet` lit le début de la description ; hors des rues, croquis sans bordure et consigne `LayoutOneFloor`.
 - IA locale (1.3.1) : `SectionsAsync` suit `FramedAsync`, comme Cloudflare, dès que `SeamModelAsync()` trouve le 9B ou le 4B ; tronçons `MapPainter.LocalFrame` (1 920 x 1 408), `SectionMap.MaxSections` = 24 en automatique. `SeamsAsync` ne sert plus que pour un modèle inconnu.
 - `Story/MapPainter.cs` (cœur) : `SectionsAsync` (tronçons ➜ `AlignFloor` ➜ `Harmonize` ➜ `Stitch` ➜ `SeamsAsync` ➜ `ToMap` ➜ `FinishAsync` si qualité haute). `App/AiMaps.cs` n'est plus qu'un appel ; `HdStrength`, `HdStrengthOverFlux` et `HdDetail` y sont déplacés.
