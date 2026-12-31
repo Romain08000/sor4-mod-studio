@@ -257,7 +257,17 @@ public sealed partial class PhotoCharacter
                 // Plis bruns du tee-shirt : fins et bordés de tissu clair, ils ne sont pas de la peau.
                 var warm = _m.Where(i => net[i] && !pale[i] && (H[i] <= 40 || H[i] >= 345)); var bulk = _m.Dilate(_m.OpenCross(warm, 5), 1); var thin = _m.Where(i => warm[i] && !bulk[i]);
                 var l = _m.Label(thin, out var z); var wide = _m.Dilate(big, 4); var flank = PixelMask.CountIn(l, z.Length, i => wide[i]);
-                pale = _m.Where(i => pale[i] || (l[i] > 0 && flank[l[i]] > .5 * z[l[i]]));
+                // Un pli qui touche une main ou un bras reste du tissu là où il est pris entre deux morceaux de tee-shirt.
+                var between = _m.CloseCross(big, 5);
+                pale = _m.Where(i => pale[i] || (l[i] > 0 && (flank[l[i]] > .5 * z[l[i]] || between[i])));
+                // Carreaux de la chemise nouée et ombres des chaussures : un brun terne, alors que la peau du jeu est très saturée.
+                var beside = _m.Dilate(big, 6); var dull = _m.OpenCross(_m.Where(i => pale[i] || (warm[i] && hm[i] is >= 14 and <= 62 && sm[i] < .86 && vm[i] < .68)), 1);
+                l = _m.Label(_m.Where(i => dull[i] && !pale[i]), out z); var near = PixelMask.CountIn(l, z.Length, i => beside[i]);
+                var p1 = pale; pale = _m.Where(i => p1[i] || (l[i] > 0 && near[l[i]] > .4 * z[l[i]]));
+                // Plis plus épais, entièrement entourés de tissu.
+                var shirt = _m.CloseCross(_m.OpenCross(pale, 2), 9); l = _m.Label(_m.Where(i => warm[i] && !pale[i]), out z); var inside = PixelMask.CountIn(l, z.Length, i => shirt[i]);
+                var leather = PixelMask.CountIn(l, z.Length, i => (H[i] <= 13 || H[i] >= 350) && S[i] > .8 && V[i] < .68);
+                var p0 = pale; pale = _m.Where(i => p0[i] || (l[i] > 0 && z[l[i]] < 1000 && inside[l[i]] > .8 * z[l[i]] && (leather[l[i]] < .3 * z[l[i]] || (z[l[i]] < 450 && inside[l[i]] > .97 * z[l[i]]))));
             }
             for (int i = 0; i < _n; i++) if (pale[i]) Set(px, i, c.Shirt, ShirtRamp, S[i] > .62 ? vm[i] * .82 : vm[i]);
             return px;

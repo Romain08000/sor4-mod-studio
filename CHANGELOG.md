@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [1.0.4] - 2026-12-31
+
+### Corrigé
+- 👕 **Taches couleur peau sur les vêtements avec le corps d'Axel** : sur certaines images, des plis du tee-shirt, des carreaux de la chemise nouée à la taille et des parties des chaussures prenaient la couleur de la peau ou des gants, et clignotaient pendant les mouvements. Ils suivent maintenant la couleur choisie pour « Tee-shirt et chaussures ».
+- Un personnage déjà créé se met à jour sans reprendre la photo : « 🎨 Modifier les couleurs », puis « 💾 Enregistrer ces couleurs ».
+
 ## [1.0.3] - 2026-12-30
 
 ### Corrigé

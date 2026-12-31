@@ -145,6 +145,23 @@ public class PhotoCharacterTests
     }
 
     [Fact]
+    public void Plis_du_tee_shirt_d_Axel_ni_peau_ni_gant()
+    {
+        // Tissu clair traversé par un pli brun terne qui touche une main : le pli suit le tee-shirt, la main reste de la peau.
+        var px = new byte[300 * 300 * 4];
+        for (int i = 0; i < 300 * 300; i++)
+        {
+            int x = i % 300, y = i / 300;
+            var c = x < 70 && y > 190 ? (224, 90, 20) : y is >= 240 and < 264 && x < 220 ? (115, 61, 23) : (235, 205, 165);
+            px[i * 4] = (byte)c.Item1; px[i * 4 + 1] = (byte)c.Item2; px[i * 4 + 2] = (byte)c.Item3; px[i * 4 + 3] = 255;
+        }
+        var pc = new PhotoCharacter(PhotoColors.Default with { Shirt = new(20, 40, 200) }, Heads(), PhotoHeads.FindMarks(Heads()));
+        var r = pc.Paint(PhotoCharacter.BodyOutfit + "/axel_anim0000", new RgbaImage(300, 300, px, premultiplied: false));
+        foreach (int x in new[] { 90, 140, 200 }) { int o = (252 * 300 + x) * 4; Assert.True(r.Pixels[o + 2] > r.Pixels[o] + 20, $"pli en {x}"); }
+        int hand = (252 * 300 + 30) * 4; Assert.True(r.Pixels[hand] > r.Pixels[hand + 2] + 20, "main");
+    }
+
+    [Fact]
     public void Image_sans_repere_inchangee_et_taille_gardee()
     {
         var pc = new PhotoCharacter(PhotoColors.Default, Heads(), PhotoHeads.FindMarks(Heads())); var img = Head(300);
