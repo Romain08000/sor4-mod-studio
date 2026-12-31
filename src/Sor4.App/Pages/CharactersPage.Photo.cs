@@ -99,6 +99,7 @@ public sealed partial class CharactersPage
         root.Children.Add(Ui.Text("4. Une tête ne va pas ? Redessinez-la seule. « Trois quarts » sert de modèle aux autres : la refaire les refait toutes.", 14));
         root.Children.Add(heads);
         root.Children.Add(PosesPanel());
+        root.Children.Add(Ui.Row(Ui.Button("🎬 Voir en mouvement", (_, _) => PreviewDraft())));
 
         // 4. création
         var name = Field(d.Name, 260, 24, "Nom du personnage photo", v => d.Name = v); name.FontSize = 15;
@@ -303,7 +304,7 @@ public sealed partial class CharactersPage
         root.Children.Add(Ui.Muted("Cliquez sur une couleur pour la changer : peau, cheveux ou vêtements. Rien ne change dans le jeu avant l'enregistrement."));
         var swatches = new StackPanel(); FillSwatches(swatches); root.Children.Add(swatches);
         root.Children.Add(PosesPanel());
-        root.Children.Add(Ui.Row(Ui.Button("💾 Enregistrer ces couleurs", async (_, _) => await CreateFromPhotoAsync(), big: true), Ui.Button("Annuler", (_, _) => EndColorEdit())));
+        root.Children.Add(Ui.Row(Ui.Button("💾 Enregistrer ces couleurs", async (_, _) => await CreateFromPhotoAsync(), big: true), Ui.Button("🎬 Voir en mouvement", (_, _) => PreviewDraft()), Ui.Button("Annuler", (_, _) => EndColorEdit())));
     }
 
     private void EndColorEdit() { _draft = _kept ?? new(); _kept = null; _pipette = -1; BuildPhoto(); }
@@ -316,6 +317,18 @@ public sealed partial class CharactersPage
         if (_draft.Edited == null) _kept = _draft;
         _draft = new PhotoDraft { Edited = c, Name = c.Name, Body = PhotoBody.ByOutfit(c.Outfit), Colors = save.Colors, Heads = new(save.Heads), Health = c.Health, Damage = c.Damage * 100 };
         _pipette = -1; BuildPhoto(); _photoRoot!.BringIntoView(); await RefreshPosesAsync();
+    }
+
+    /// <summary>Peint toutes les images d'un personnage d'après photo, son portrait, et garde de quoi le refaire.</summary>
+    private static int PreparePhotoCharacter(Sor4.Core.ModStudio studio, NewCharacter c, PhotoDraft d, IProgress<double>? p)
+    {
+        string dir = studio.CharacterDir(c.Id); var painter = Painter(d);
+        int images = NewCharacterBuilder.ExportImages(studio.Game.DataDir, NewCharacterBuilder.Textures(studio.LoadBase(), c.Source, c.Outfit), dir, Array.Empty<RecolorRule>(), p, paintNamed: painter.Paint);
+        var pose = TextureCodec.DecodePng(File.ReadAllBytes(NewCharacterBuilder.ImageFile(dir, d.Body.FirstPose)));
+        double hue = (ColorMath.FromRgb(d.Colors.Jacket.R, d.Colors.Jacket.G, d.Colors.Jacket.B).H + 180) % 360;
+        NewCharacterBuilder.DrawGui(dir, pose, new Hsv(hue, 0.6, 0.75));
+        new PhotoSave(d.Colors, d.Heads).Write(dir);
+        return images;
     }
 
     private async Task CreateFromPhotoAsync()
@@ -339,11 +352,7 @@ public sealed partial class CharactersPage
             string dir = studio.CharacterDir(c.Id);
             try
             {
-                var painter = Painter(d);
-                images = NewCharacterBuilder.ExportImages(studio.Game.DataDir, NewCharacterBuilder.Textures(studio.LoadBase(), c.Source, c.Outfit), dir, Array.Empty<RecolorRule>(), p, paintNamed: painter.Paint);
-                var pose = TextureCodec.DecodePng(File.ReadAllBytes(NewCharacterBuilder.ImageFile(dir, d.Body.FirstPose)));
-                NewCharacterBuilder.DrawGui(dir, pose, new Hsv(ColorMath.FromRgb(d.Colors.Jacket.R, d.Colors.Jacket.G, d.Colors.Jacket.B).H + 180 is var h && h >= 360 ? h - 360 : h, 0.6, 0.75));
-                new PhotoSave(d.Colors, d.Heads).Write(dir);
+                images = PreparePhotoCharacter(studio, c, d, p);
                 studio.AddCharacter(c, old?.Id);
             }
             catch { try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { /* dossier occupé : sans conséquence */ } throw; }

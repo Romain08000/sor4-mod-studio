@@ -11,7 +11,7 @@ using Sor4.Core.Textures;
 namespace Sor4.App.Pages;
 
 /// <summary>Assistant d'apparence : nouvelles couleurs ou vos propres images pour une tenue d'un personnage.</summary>
-public sealed partial class CharactersPage : UserControl, IRefreshable
+public sealed partial class CharactersPage : UserControl, IRefreshable, IShotStep
 {
     private readonly StackPanel _root = new();
     private TextureIndex? _index;
@@ -471,7 +471,7 @@ public sealed partial class CharactersPage : UserControl, IRefreshable
         }
     }
 
-    private static BitmapSource ToBitmap(RgbaImage img)
+    internal static BitmapSource ToBitmap(RgbaImage img)
     {
         var bgra = new byte[img.Pixels.Length];
         for (int i = 0; i < bgra.Length; i += 4)

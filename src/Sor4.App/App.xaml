@@ -62,6 +62,29 @@
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Margin" Value="0,3" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
+        <!-- La coche d'origine était claire sur fond blanc : on ne la voyait pas. -->
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="CheckBox">
+              <DockPanel Background="Transparent">
+                <Border x:Name="case" DockPanel.Dock="Left" Width="17" Height="17" CornerRadius="4" Margin="0,0,7,0" BorderThickness="1.5"
+                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Background="{StaticResource Panneau2}" BorderBrush="{StaticResource Violet}">
+                  <Path x:Name="coche" Data="M 2.5,7 L 5.8,10.3 L 11.5,3.5" Stroke="White" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Hidden" />
+                </Border>
+                <ContentPresenter VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True" />
+              </DockPanel>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                  <Setter TargetName="coche" Property="Visibility" Value="Visible" />
+                  <Setter TargetName="case" Property="Background" Value="{StaticResource Violet}" />
+                </Trigger>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="case" Property="BorderBrush" Value="{StaticResource Orange}" /></Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="case" Property="BorderBrush" Value="{StaticResource Orange}" /></Trigger>
+                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45" /></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
       </Style>
       <Style TargetType="RadioButton">
         <Setter Property="Foreground" Value="{StaticResource Texte}" />

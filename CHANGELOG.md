@@ -5,6 +5,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [1.1.0] - 2026-12-31
+
+### Ajouté
+- 📏 **Éditeur visuel à taille réelle** : objets cassables, objets au sol, pièges, flammes, boules, liane, grille et porte apparaissent avec leur dessin et leur taille dans le jeu, posés à leur vraie place. L'élément à ajouter se montre en transparence sous la souris avant le clic. La case « 📏 Taille réelle » permet de revenir aux icônes.
+- 🔄 **Mise à jour des personnages en un clic** : quand le logiciel sait mieux dessiner les personnages, la page Personnages propose de refaire ceux déjà créés. Têtes, couleurs, réglages et place dans le jeu sont gardés, sans reprendre la photo.
+- 🎬 **Aperçu animé** : « Voir en mouvement » montre le personnage au repos, en marche, en saut, pendant ses coups, touché et au sol, avec pause, image par image et ralenti. Disponible aussi avant d'enregistrer un nouveau personnage.
+
+### Corrigé
+- 🧑 **Tête absente ou trouée sur le corps d'Axel** : la tête manquait sur une image de l'enchaînement de coups, et le bandeau effacé laissait des trous sur cinq autres images.
+- ☑️ La coche des cases était presque invisible (clair sur blanc).
+- 🔒 Si un autre programme utilise les images du jeu, le logiciel le dit avant d'écrire et ne change rien. Avant, le personnage pouvait être retiré du jeu.
+
 ## [1.0.4] - 2026-12-31
 
 ### Corrigé

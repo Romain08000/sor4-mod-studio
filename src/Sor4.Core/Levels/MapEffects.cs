@@ -384,6 +384,15 @@ public static class MapEffects
         (unchecked((long)(v?.Get(1)?.Varint ?? 0)), unchecked((long)(v?.Get(2)?.Varint ?? 0)), unchecked((long)(v?.Get(3)?.Varint ?? 0)));
 
     /// <summary>Pose une copie de l'objet : sprite (pixels) ou émetteur de particules (unités).</summary>
+    /// <summary>Échelle d'une flamme telle qu'elle est écrite dans la carte par <see cref="PlaceAt"/>.</summary>
+    public static (double X, double Y) FlameScale(Bigfile bf, LightKind kind)
+    {
+        var (_, protos) = FindInDecors(bf, kind.Anim);
+        if (protos.Count == 0 || protos[0].GetMessage(11)?.GetMessage(3) is not { } sc || sc.Get(1) is not { Wire: WireType.Fixed32 } fx) return (1, 1);
+        double k = MapSupports.FlameFactor(kind.Key, fx.Float);
+        return (fx.Float * k, (sc.Get(2) is { Wire: WireType.Fixed32 } fy ? fy.Float : fx.Float) * k);
+    }
+
     private static ProtoMessage PlaceAt(ProtoMessage proto, double xUnits, double yUnits, bool keepZ = true, string? flame = null)
     {
         var o = Leaf(proto, keepLights: true);

@@ -114,7 +114,7 @@ public static class NewCharacterBuilder
         ProtoMessage.Parse((bf.Find(CharacterCatalog.CharacterType, name) ?? throw new InvalidDataException($"Personnage de départ introuvable : {name}.")).Payload);
 
     /// <summary>Sprites du personnage (nom d'origine → sprite de la tenue choisie, avec ses images).</summary>
-    private static Dictionary<string, (ProtoMessage Sprite, List<string> Textures)> Sprites(Bigfile bf, string anim, string outfit)
+    internal static Dictionary<string, (ProtoMessage Sprite, List<string> Textures)> Sprites(Bigfile bf, string anim, string outfit)
     {
         var all = new Dictionary<string, BigfileEntry>(StringComparer.OrdinalIgnoreCase);
         foreach (var e in bf.OfType(SpriteType)) all.TryAdd(e.Name, e);

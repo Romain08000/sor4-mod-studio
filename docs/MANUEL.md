@@ -298,7 +298,9 @@ Il faut une IA d'images réglée dans **Réglages ➜ 🤖** : l'IA locale (mod�
 
 **Armes** : la case « 🗡️ Peut ramasser les armes » se trouve à la création, puis dans la liste des personnages créés, où elle se change à tout moment. À partir de Shiva, une seconde case, « ✊ Garde l'arme en main pour frapper », choisit entre garder l'arme et la lancer comme lui. Pour lancer une arme gardée en main : une direction + la touche de ramassage ; sans direction, il la pose.
 
-**Personnage créé sur le corps d'Axel avant la 1.0.4** : pour corriger son cou, la place de sa tête et les taches de ses vêtements, cliquez sur « 🎨 Modifier les couleurs », puis directement sur « 💾 Enregistrer ces couleurs ». La photo n'est pas nécessaire.
+**Mettre à jour les personnages en un clic** (1.1.0) : quand un personnage a été dessiné par une version plus ancienne, un bandeau « ✨ » apparaît au-dessus de la liste. Cliquez sur « 🔄 Mettre à jour mes personnages » : comptez une à deux minutes par personnage. Têtes, couleurs et réglages restent les mêmes, et la photo n'est pas nécessaire. Le jeu doit être fermé.
+
+**Voir un personnage en mouvement** (1.1.0) : cliquez sur « 🎬 Voir en mouvement », dans la liste ou avant d'enregistrer un nouveau personnage. Choisissez un mouvement à droite ; « ⏸️ Pause », « ◀️ » et « ▶️ » servent à regarder image par image, « 🐢 Au ralenti » à ralentir.
 
 **Changer les couleurs plus tard** : dans la liste des personnages créés, cliquez sur « 🎨 Modifier les couleurs », choisissez peau, cheveux ou vêtements, puis « 💾 Enregistrer ces couleurs ». Ni la photo ni l'IA ne sont nécessaires. Le logiciel garde les têtes dessinées, pas la photo.
 
@@ -328,6 +330,7 @@ Un niveau se joue sur une **carte entièrement neuve** : rien n'est repris des n
    - **🧱 Assembler des décors du jeu** : **🔎 Voir les morceaux du jeu** montre, en vignettes, des morceaux de rue des niveaux de l'Histoire du jeu (rues de la ville, commissariat, souterrains, quartier chinois, métro, galerie, tour Y, île Y…). Le logiciel ne garde que les endroits où le sol est plat et que les morceaux qu'il sait redessiner sans trou (une vingtaine). Cliquez-les **dans l'ordre où vous voulez les traverser** (2 à 8 ; un nouveau clic retire un morceau), puis **🧱 Assembler** : ils sont redessinés à plat, arrière-plans compris, et mis bout à bout avec un fondu, la bande du sol à la même hauteur que les cartes IA. Les images viennent de **votre** jeu, lues sans le modifier : rien n'est téléchargé. Les morceaux sont lus une fois par séance (une demi-minute).
    - L'aperçu montre le **sol** en vert (là où l'on marche), les **zones de combat ⚔️** de chaque étape et la **SORTIE**. Deux curseurs règlent le bas et le haut du sol.
    - **🖱️ Éditeur visuel** (0.3.3, bouton sous l'aperçu) : la carte s'ouvre en grand et tout se place à la souris.
+     - **Taille réelle** (1.1.0) : les éléments sont montrés avec leur dessin et leur taille dans le jeu. Choisissez un élément dans « Ajouter » : il suit la souris en transparence, puis se pose au clic. Décochez « 📏 Taille réelle » pour retrouver les icônes. Un élément sans dessin lisible garde son icône.
      - **Faire glisser** : une zone de combat ⚔️ par son étiquette, les deux lignes vertes du sol, les objets cassables 📦, les objets au sol 🔪, les pièges 💨 et les flammes 🔥.
      - **Double-clic** sur la carte : nouvelle étape, copiée de la plus proche. S'il n'y a pas la place, le logiciel le dit.
      - **Flammes** : choisissez-en une dans la liste du haut, puis cliquez sur la carte. **Clic droit** pour la retirer.

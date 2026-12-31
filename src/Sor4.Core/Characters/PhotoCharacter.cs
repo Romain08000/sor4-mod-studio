@@ -51,6 +51,8 @@ public sealed partial class PhotoCharacter
     /// <summary>Tenues dont les repères sont connus : Axel, Blaze, Adam, Cherry, Floyd et Shiva (SOR4).</summary>
     public const string BodyOutfit = "animatedsprites/sor4/playables/sprsor4axel", BlazeOutfit = "animatedsprites/sor4/playables/sprsor4blaze", AdamOutfit = "animatedsprites/sor4/playables/sprsor4adam", CherryOutfit = "animatedsprites/sor4/playables/sprsor4cherry", FloydOutfit = "animatedsprites/sor4/playables/sprsor4floyd", ShivaOutfit = "animatedsprites/sor4/playables/sprsor4shiva_playable";
     public const int HeadSize = 768;
+    /// <summary>À augmenter quand le dessin des personnages change : le logiciel propose alors de refaire ceux déjà créés.</summary>
+    public const int DrawingRevision = 1;
     private const int Margin = 80;
 
     internal sealed class Mark
@@ -317,9 +319,13 @@ public sealed partial class PhotoCharacter
             var band3 = m.Open(band, 3);
             if (_k.View == "rien" || _k.Crown == null || _k.Chin == null)
             {
-                // Tête cachée : mèches déjà recoloriées, bandeau effacé.
-                var g = m.Grow(band3, 9);
-                for (int i = 0; i < _n; i++) if (g[i] && H[i] is >= 195 and <= 255 && S[i] > .5 && op[i]) ra[i * 4 + 3] = 0;
+                // Tête cachée : mèches déjà recoloriées. Le bandeau devient des cheveux là où il passe entre deux mèches ;
+                // ses pans qui flottent sont effacés, avec leur contour.
+                var g = m.Grow(band3, 9); var among = m.CloseCross(m.OpenCross(hair, 1), 9);
+                var cloth = W(i => g[i] && H[i] is >= 195 and <= 255 && S[i] > .5 && op[i]); var tail = W(i => cloth[i] && !among[i]);
+                for (int i = 0; i < _n; i++) if (tail[i]) ra[i * 4 + 3] = 0; else if (cloth[i]) Set(ra, i, _p._c.Hair, HairRamp, V[i]);
+                var beside = m.Dilate(tail, 5); var kept = m.Dilate(m.OpenCross(W(i => op[i] && !tail[i] && V[i] > .22), 1), 3);
+                for (int i = 0; i < _n; i++) if (beside[i] && !kept[i] && V[i] <= .3) ra[i * 4 + 3] = 0;
                 Clean(ra); return ra;
             }
 

@@ -66,6 +66,7 @@ public sealed partial class VisualLevelEditor : Window
         System.Windows.Documents.TextElement.SetFontFamily(host, w.FontFamily);
         async Task Snap(string name)
         {
+            await w.RealSizeReadyAsync();
             for (int k = 0; k < 4; k++) { host.Measure(new Size(1400, 900)); host.Arrange(new Rect(0, 0, 1400, 900)); host.UpdateLayout(); await Task.Delay(150); }
             var rtb = new RenderTargetBitmap(1400, 900, 96, 96, PixelFormats.Pbgra32);
             rtb.Render(host);
@@ -122,10 +123,31 @@ public sealed partial class VisualLevelEditor : Window
         log.Add($"Étapes à la fin : {w._s.Stops.Count} ; positions {string.Join(", ", w._s.Stops.Select(s => s.Position.ToString("0.###")))}");
         var bad = w._s.Stops.Select(s => NewMapBuilder.StopX(w._s, s)).OrderBy(x => x).Zip(w._s.Stops.Select(s => NewMapBuilder.StopX(w._s, s)).OrderBy(x => x).Skip(1), (a, b) => b - a).Where(d => d < NewMapBuilder.ArenaWidth + 2).ToList();
         log.Add(bad.Count == 0 ? "Aucune zone ne chevauche sa voisine." : $"⚠️ {bad.Count} zone(s) trop proches");
+        // Élément à ajouter, sous la souris dans la zone de combat, puis les mêmes éléments en icônes.
+        w._lightKind.SelectedItem = w._lightKind.Items.Cast<ComboBoxItem>().Last();
+        var under = new Point(w.ToCanvasX(Left(0) + 5), w.ToCanvasY(NewMapBuilder.CratePlaces(w._s, w._s.Stops[0]).Select(c => c.Y).DefaultIfEmpty(NewMapBuilder.Bottom + 2).First()));
+        w.ShowGhost(under); await w.RealSizeReadyAsync(); w.ShowGhost(under);
+        log.Add("Élément montré sous la souris : " + (w._ghost != null ? "oui" : "⚠️ NON"));
+        await Snap("visuel_4_ajout");
+        w._lightKind.SelectedIndex = 0; w._real.IsChecked = false;
+        await Snap("visuel_5_icones");
+        w._real.IsChecked = true;
+        // Tous les éléments à la fois, dans la zone de l'étape 2, puis retirés.
+        w.Snapshot(); int kn = 0;
+        foreach (var k in MapProps.All.Where(k => w._s.Arena == null || k.Arena))
+            if (w.TryAddProp(k.Key, Left(1) + 1.5 + kn++ * 2.4, w.ToGameY(w.FloorCanvasY((w._s.FloorBottomPx + w._s.FloorTopPx) / 2))) is { } no) log.Add($"{k.Key} : {no}");
+        kn = 0;
+        foreach (var k in MapEffects.LightKinds) w._s.Lights.Add(new MapLight { Kind = k.Key, Support = true, XPx = (int)((Left(1) - NewMapBuilder.Left + 1.5 + kn++ * 2.4) * NewMapBuilder.PxPerUnit), YPx = w._s.FloorTopPx + 350 });
+        w.Redraw(); w._scroll.ScrollToHorizontalOffset(Math.Max(0, w.ToCanvasX(Left(1)) - 60));
+        await Snap("visuel_6_tous");
+        int ev = w._s.Stops.FindIndex(x => x.Event != StopEvent.None);
+        if (ev >= 0) { w._scroll.ScrollToHorizontalOffset(Math.Max(0, w.ToCanvasX(Left(ev)) - 60)); await Snap("visuel_7_evenement"); }
+        w.Undo();
         await w.ShotRetouchAsync(Snap, log, dir);
         w.Commit();
         log.Add($"Validé : {spec.Stops.Count} étapes, {spec.Lights.Count} flamme(s), {spec.Stops[0].CrateSpots?.Count ?? 0} place(s) d'objets gardée(s) pour l'étape 1");
         System.IO.File.WriteAllLines(System.IO.Path.Combine(dir, "visuel.txt"), log);
+        w._lookEnd = true; lock (w._files) w._textures?.Dispose();
     }
 
     private VisualLevelEditor(NewMapSpec spec, RgbaImage image, Func<string, string> enemyLabel)
@@ -190,12 +212,12 @@ public sealed partial class VisualLevelEditor : Window
         cancel.IsCancel = true;   // ferme la fenêtre (un Close() en plus poserait la question deux fois)
 
         var help = Ui.Muted("Faites glisser : ⚔️ une zone de combat (le haut de la zone), les lignes vertes du sol, 📦 les objets cassables, 🔪 les objets au sol, 💨 les pièges, 🔥 les flammes. " +
-                            "Double-clic sur la carte : nouvelle étape à cet endroit. « Ajouter » : choisissez une flamme ou un élément du jeu (boule, rocher…), puis cliquez sur la carte. Clic droit : retirer. Molette : défiler. Ctrl+Z : annuler. " +
+                            "Double-clic sur la carte : nouvelle étape à cet endroit. « Ajouter » : choisissez une flamme ou un élément du jeu (boule, rocher…), puis cliquez sur la carte ; il apparaît sous la souris à sa taille réelle. Clic droit : retirer. Molette : défiler. Ctrl+Z : annuler. " +
                             "Les objets restent dans leur zone et sur le sol, comme dans le jeu.");
         help.TextWrapping = TextWrapping.Wrap;
         var top = Ui.Stack(
             Ui.Row(new Border { Child = Ui.Text("🖱️ Éditeur visuel", 18, FontWeights.Bold), Margin = new Thickness(0, 4, 16, 0) }, zoom, undo,
-                   new TextBlock { Text = "   Ajouter :", VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.Res("Texte") }, _lightKind, _support, RetouchToggle()),
+                   new TextBlock { Text = "   Ajouter :", VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.Res("Texte") }, _lightKind, _support, _real, RetouchToggle()),
             help);
         var bottom = new DockPanel { Margin = new Thickness(0, 8, 0, 0), LastChildFill = true };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
@@ -225,6 +247,7 @@ public sealed partial class VisualLevelEditor : Window
             if (_validated || _undo.Count == 0) return;
             if (!MainWindow.Confirm("Fermer l'éditeur visuel sans garder vos changements ?")) e.Cancel = true;
         };
+        InitRealSize();
         BuildPicture();
         Redraw();
         SelectStop(_s.Stops.Count > 0 ? 0 : -1);
@@ -270,11 +293,12 @@ public sealed partial class VisualLevelEditor : Window
 
     // ---------- Affichage ----------
 
+    int PictureWidth() => (int)Math.Ceiling(_image.Width / (_z >= 0.5 ? 2.0 : _z >= 0.33 ? 3.0 : 4.0));
+
     void BuildPicture()
     {
-        int step = _z >= 0.5 ? 2 : _z >= 0.33 ? 3 : 4;
-        var bmp = LevelsPage.ToBitmap(_image, (int)Math.Ceiling(_image.Width / (double)step));
-        _picture.Source = bmp;
+        _picture.Source = LevelsPage.ToBitmap(_image, PictureWidth());
+        _pictureKey = null;
         _canvas.Width = _s.WidthPx * _z; _canvas.Height = _s.HeightPx * _z;
         _picture.Width = _canvas.Width; _picture.Height = _canvas.Height;
         _overlay.Width = _canvas.Width; _overlay.Height = _canvas.Height;
@@ -298,6 +322,7 @@ public sealed partial class VisualLevelEditor : Window
     void Redraw()
     {
         _overlay.Children.Clear();
+        RefreshPicture();
         if (_retouch) { DrawRetouch(); UpdateStatus(); return; }
         double W = _canvas.Width, H = _canvas.Height;
         // Sol : bande verte et ses deux lignes à faire glisser.
@@ -351,27 +376,27 @@ public sealed partial class VisualLevelEditor : Window
             {
                 var el = Badge(CrateIcon(cr.Object) , $"Objet cassable {c + 1} : {cr.Object.Replace("objects/object_", "")}" + (cr.Pickup is { Length: > 0 } p ? $" ➜ {p.Replace("objects/pickup_", "")}" : " (vide)") + "\nFaire glisser pour le déplacer.");
                 el.Tag = (DragKind.Crate, i, c++);
-                Put(el, ToCanvasX(cr.X), ToCanvasY(cr.Y));
+                PutObject(cr.Object, el, ToCanvasX(cr.X), ToCanvasY(cr.Y));
             }
             int g = 0;
             foreach (var gr in MapEffects.GroundPlaces(_s, st))
             {
                 var el = Badge(LootIcon(gr.Item), "Posé au sol : " + gr.Item.Replace("objects/pickup_", "") + "\nFaire glisser pour le déplacer.", 16);
                 el.Tag = (DragKind.Ground, i, g++);
-                Put(el, ToCanvasX(gr.X), ToCanvasY(gr.Y), 9, 20);
+                PutObject(gr.Item, el, ToCanvasX(gr.X), ToCanvasY(gr.Y), 9, 20);
             }
             var trapKind = MapEffects.TrapKinds.First(t => t.Value == st.Trap);
             foreach (var tp in MapEffects.TrapPlaces(_s, st))
             {
                 var el = Badge(st.Trap == TrapKind.Steam ? "💨" : "🌋", trapKind.Label + "\nFaire glisser pour le déplacer.");
                 el.Tag = (DragKind.Trap, i, tp.Index);
-                Put(el, ToCanvasX(tp.X), ToCanvasY(tp.Y));
+                PutObject(trapKind.Hazard, el, ToCanvasX(tp.X), ToCanvasY(tp.Y));
             }
             foreach (var pr in MapProps.Places(_s, st))
             {
                 var el = Badge(pr.Kind.Icon, pr.Kind.Label + "\nFaire glisser pour le déplacer, clic droit pour le retirer.", 18);
                 el.Tag = (DragKind.Prop, i, pr.Index);
-                Put(el, ToCanvasX(pr.X), ToCanvasY(pr.Y));
+                PutObject(PropObject(pr.Kind), el, ToCanvasX(pr.X), ToCanvasY(pr.Y));
             }
         }
 
@@ -381,10 +406,9 @@ public sealed partial class VisualLevelEditor : Window
         {
             var kind = MapEffects.LightKinds.FirstOrDefault(x => x.Key == l.Kind) ?? MapEffects.LightKinds[0];
             var el = Badge(kind.Label[..kind.Label.IndexOf(' ')], kind.Label + (l.Auto ? " (posée automatiquement : réglez-la dans l'éditeur)" : (l.Support ? " (support dessiné)" : "") + "\nFaire glisser pour la déplacer, clic droit pour la retirer."));
-            el.Opacity = l.Auto ? 0.6 : 1;
-            if (l.Auto) { el.Cursor = Cursors.Arrow; el.IsHitTestVisible = false; }
-            else el.Tag = (DragKind.Light, _s.Lights.IndexOf(l), 0);
-            Put(el, l.XPx * _z, (_s.HeightPx - l.YPx) * _z);
+            if (!l.Auto) el.Tag = (DragKind.Light, _s.Lights.IndexOf(l), 0);
+            var shown = PutObject(FlameKey + kind.Key, el, l.XPx * _z, (_s.HeightPx - l.YPx) * _z);
+            if (l.Auto) { shown.Opacity = shown == el ? 0.6 : 0.8; shown.IsHitTestVisible = false; }
         }
         UpdateStatus();
     }
@@ -394,24 +418,31 @@ public sealed partial class VisualLevelEditor : Window
     {
         double ax = NewMapBuilder.StopX(_s, st), u = NewMapBuilder.PxPerUnit * _z;
         // Emprise en pixels de l'image, autour du point d'ancrage (dessins de MapSupports).
-        void Wall(double gameX, double before, double after, double height, double back, string text, string tip)
+        void Wall(double gameX, double before, double after, double height, double back, string text, string tip, string obj)
         {
+            // Taille réelle : la grille ou la porte du jeu, devant le mur peint dans la carte ; le cadre ne sert plus qu'à l'attraper.
+            bool real = Look(obj) != null;
+            if (real)
+            {
+                var wall = PutObject(obj, Badge("", tip), ToCanvasX(gameX), yTop + back * u);
+                wall.IsHitTestVisible = false;
+            }
             double foot = yTop + back * u;
             var el = new Border
             {
                 Width = (before + after) * _z, Height = height * _z, BorderBrush = B(255, 255, 120, 60), BorderThickness = new Thickness(2),
-                Background = B(90, 40, 20, 10), Cursor = Cursors.SizeWE, Tag = (DragKind.Event, i, 0), ToolTip = tip,
-                Child = new TextBlock { Text = text, Foreground = Brushes.White, FontWeight = FontWeights.Bold, FontSize = 13, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center },
+                Background = real ? B(1, 0, 0, 0) : B(90, 40, 20, 10), Cursor = Cursors.SizeWE, Tag = (DragKind.Event, i, 0), ToolTip = tip,
+                Child = new TextBlock { Text = text, Foreground = Brushes.White, FontWeight = FontWeights.Bold, FontSize = 13, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, VerticalAlignment = real ? VerticalAlignment.Top : VerticalAlignment.Center },
             };
             _overlay.Children.Add(Positioned(el, ToCanvasX(gameX) - before * _z, foot - height * _z));
         }
         switch (st.Event)
         {
             case StopEvent.Gate:
-                Wall(MapEffects.GateX(ax, st), 375, 356, 785, MapEffects.GateBackOffset, "⛓️ Grille", "Des ennemis sortent de cette grille. Le mur est peint avec elle.\nFaire glisser à gauche ou à droite.");
+                Wall(MapEffects.GateX(ax, st), 375, 356, 785, MapEffects.GateBackOffset, "⛓️ Grille", "Des ennemis sortent de cette grille. Le mur est peint avec elle.\nFaire glisser à gauche ou à droite.", MapEffects.GateHazard);
                 break;
             case StopEvent.DoorBreak:
-                Wall(MapEffects.DoorX(ax, st), 232, 388, 797, MapEffects.DoorBackOffset, "🚪 Porte défoncée", "Un Donovan défonce cette porte. Le mur est peint avec elle.\nFaire glisser à gauche ou à droite.");
+                Wall(MapEffects.DoorX(ax, st), 232, 388, 797, MapEffects.DoorBackOffset, "🚪 Porte défoncée", "Un Donovan défonce cette porte. Le mur est peint avec elle.\nFaire glisser à gauche ou à droite.", MapEffects.Door);
                 break;
             case StopEvent.FlameThrowers:
                 double y = ToCanvasY(MapEffects.FlameY(st, ToGameY(yBot), ToGameY(yTop)));
@@ -624,6 +655,7 @@ public sealed partial class VisualLevelEditor : Window
         if (_retouch) { ZoneTo(p); return; }
         if (_drag == DragKind.None)
         {
+            ShowGhost(p);
             double gx = ToGameX(p.X);
             int over = _s.Stops.FindIndex(st => gx >= NewMapBuilder.StopX(_s, st) && gx <= NewMapBuilder.StopX(_s, st) + NewMapBuilder.ArenaWidth);
             _status.ToolTip = null;
@@ -661,7 +693,7 @@ public sealed partial class VisualLevelEditor : Window
                 var st = _s.Stops[_dragStop];
                 var spot = MapSpot.FromGame(_s, st, ToGameX(p.X), ToGameY(p.Y));
                 var (gx, gy) = spot.ToGame(_s, st);
-                if (_dragEl != null) { Canvas.SetLeft(_dragEl, ToCanvasX(gx) - 10); Canvas.SetTop(_dragEl, ToCanvasY(gy) - 22); }
+                MoveElement(_dragEl, ToCanvasX(gx), ToCanvasY(gy));
                 break;
             }
             case DragKind.Event:
@@ -675,7 +707,7 @@ public sealed partial class VisualLevelEditor : Window
             }
             case DragKind.Light when _dragLight != null:
                 _dragLight.XPx = (int)Math.Round(Math.Clamp(p.X / _z, 0, _s.WidthPx)); _dragLight.YPx = (int)Math.Round(Math.Clamp(_s.HeightPx - p.Y / _z, 0, _s.HeightPx));
-                if (_dragEl != null) { Canvas.SetLeft(_dragEl, _dragLight.XPx * _z - 10); Canvas.SetTop(_dragEl, (_s.HeightPx - _dragLight.YPx) * _z - 22); }
+                MoveElement(_dragEl, _dragLight.XPx * _z, (_s.HeightPx - _dragLight.YPx) * _z);
                 break;
         }
     }

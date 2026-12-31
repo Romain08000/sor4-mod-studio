@@ -59,7 +59,7 @@
   "animatedsprites/sor4/playables/sprsor4axel/axel_anim0144": {"vue": "tq", "crane": [158.8, 4.1], "menton": [172.8, 65.1]},
   "animatedsprites/sor4/playables/sprsor4axel/axel_anim0146": {"vue": "tq", "crane": [178.0, 13.1], "menton": [192.0, 74.1]},
   "animatedsprites/sor4/playables/sprsor4axel/axel_anim0147": {"vue": "tq", "crane": [190.3, 13.2], "menton": [204.3, 74.2]},
-  "animatedsprites/sor4/playables/sprsor4axel/axel_anim0148": {"vue": "rien"},
+  "animatedsprites/sor4/playables/sprsor4axel/axel_anim0148": {"vue": "profil", "crane": [197.0, 6.0], "menton": [213.0, 66.0]},
   "animatedsprites/sor4/playables/sprsor4axel/axel_anim0150": {"vue": "profil", "crane": [192.0, 6.0], "menton": [208.0, 66.0]},
   "animatedsprites/sor4/playables/sprsor4axel/axel_anim0152": {"vue": "tq", "crane": [176.4, 7.0], "menton": [190.4, 68.0]},
   "animatedsprites/sor4/playables/sprsor4axel/axel_anim0154": {"vue": "tq", "crane": [159.8, 11.4], "menton": [173.8, 72.4]},

@@ -310,6 +310,18 @@ public sealed class ModStudio
 
     // ---------- Écriture ----------
 
+    /// <summary>Refuse d'écrire si un autre programme tient les images du jeu : mieux vaut le savoir avant de changer quoi que ce soit.</summary>
+    internal static void EnsureTexturesFree(string dataDir)
+    {
+        foreach (var file in Directory.EnumerateFiles(dataDir, "textures*").Where(f => TexturesFileName.IsMatch(Path.GetFileName(f))))
+            try { using var _ = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new IOException($"Les images du jeu ({Path.GetFileName(file)}) sont utilisées par un autre programme. " +
+                                      "Attendez quelques secondes puis réessayez. Rien n'a été changé dans le jeu.", ex);
+            }
+    }
+
     public ApplyResult ApplySettings(TweakSettings settings)
     {
         EnsureNotRunning();
@@ -328,6 +340,9 @@ public sealed class ModStudio
                 msg += "Image de la carte introuvable pour : " + string.Join(", ", others) + ". Vérifiez le dossier des niveaux (page Niveaux). ";
             throw new FileNotFoundException(msg + "Rien n'a été changé dans le jeu.");
         }
+        bool hadMaps = State.Settings.Levels.Any(l => l.Map != null) || State.Settings.Characters.Count > 0;
+        bool images = hadMaps || settings.Characters.Count > 0 || settings.Levels.Any(l => l.Map != null);
+        if (images) EnsureTexturesFree(Game.DataDir);
         Backups.EnsureBackup(Game, BigfileRel);
         string basePath = BaseBigfilePath();
         TweakReport report;
@@ -357,13 +372,12 @@ public sealed class ModStudio
             Bigfile.ParseRaw(reread);
             sha = FileHash.Sha256(compressed);
         }
-        bool hadMaps = State.Settings.Levels.Any(l => l.Map != null) || State.Settings.Characters.Count > 0;
         State.Settings = settings.Clone();
         State.SettingsEngineRevision = TweakEngineRevision;
         State.LastWritten[BigfileRel] = sha;
         SaveState();
         // Images des cartes neuves : ajoutées aux textures du jeu (ou retirées s'il n'y en a plus).
-        if (hadMaps || settings.Characters.Count > 0 || settings.Levels.Any(l => l.Map != null))
+        if (images)
         {
             try { RebuildTextures(); }
             catch when (settings.Characters.Count > 0)
@@ -757,6 +771,36 @@ public sealed class ModStudio
         int at = list.FindIndex(x => x.Id == c.Id || x.Id == replaces);
         list.RemoveAll(x => x.Id == c.Id || x.Id == replaces);
         list.Insert(at < 0 ? list.Count : at, c.Clone());
+    }
+
+    /// <summary>
+    /// Remplace des personnages par leur version refaite (images déjà prêtes), en une seule écriture dans le jeu.
+    /// Chacun garde sa place ; ceux qui ne sont pas dans le jeu n'y entrent pas.
+    /// </summary>
+    public void ReplaceCharacters(IReadOnlyDictionary<string, Sor4.Core.Characters.NewCharacter> renewed)
+    {
+        var before = State.Settings.Clone(); var s = State.Settings.Clone();
+        if (SwapCharacters(s.Characters, renewed) > 0)
+            try { ApplySettings(s); }
+            catch
+            {
+                // Échec en cours d'écriture : les anciens personnages, dont les images sont toujours là, reprennent leur place.
+                if (State.Settings.Characters.Count != before.Characters.Count || State.Settings.Characters.Any(c => before.Characters.All(b => b.Id != c.Id)))
+                    try { ApplySettings(before); } catch { /* l'erreur d'origine est plus utile */ }
+                throw;
+            }
+        SwapCharacters(State.Characters, renewed);
+        SaveState();
+        foreach (var old in renewed.Keys)
+            try { if (Directory.Exists(CharacterDir(old))) Directory.Delete(CharacterDir(old), true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* anciennes images occupées : elles ne servent plus */ }
+    }
+
+    internal static int SwapCharacters(List<Sor4.Core.Characters.NewCharacter> list, IReadOnlyDictionary<string, Sor4.Core.Characters.NewCharacter> renewed)
+    {
+        int n = 0;
+        for (int i = 0; i < list.Count; i++) if (renewed.TryGetValue(list[i].Id, out var c)) { list[i] = c.Clone(); n++; }
+        return n;
     }
 
     /// <summary>Autorise ou interdit à un personnage créé de ramasser les armes, sans refaire ses images.</summary>

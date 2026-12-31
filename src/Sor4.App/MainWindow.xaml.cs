@@ -267,7 +267,11 @@ public partial class MainWindow : Window
         }
     }
 
-    public static void ShowWarning(string text) => ThemedDialog.Show(text, DialogKind.Warning);
+    public static void ShowWarning(string text)
+    {
+        if (ShotDir != null) Services.Log("Avertissement : " + text);   // mode capture : personne pour fermer le message
+        else ThemedDialog.Show(text, DialogKind.Warning);
+    }
 
     public static void ShowInfo(string text) => ThemedDialog.Show(text, DialogKind.Info);
 

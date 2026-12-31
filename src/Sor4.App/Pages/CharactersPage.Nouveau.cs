@@ -115,10 +115,10 @@ public sealed partial class CharactersPage
         var panel = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
         foreach (var c in studio.State.Characters)
         {
-            var it = c;
+            var it = c; bool old = PhotoSave.Outdated(studio.CharacterDir(it.Id));
             bool inGame = studio.State.Settings.Characters.Any(x => x.Id == it.Id);
             var text = Ui.Stack(Ui.Text(it.Name, 17, FontWeights.Bold), Ui.Muted(inGame ? "✅ Dans le jeu" : "💤 Pas dans le jeu"),
-                Ui.Muted($"Vie {it.Health:0}, force {it.Damage * 100:0} %"),
+                Ui.Muted($"Vie {it.Health:0}, force {it.Damage * 100:0} %" + (old ? "   ✨ mise à jour possible" : "")),
                 Ui.Row(Ui.Button(inGame ? "Retirer du jeu" : "Mettre dans le jeu", async (_, _) =>
                 {
                     if (!inGame && studio.State.Settings.Characters.Count >= NewCharactersTweak.Max)
@@ -131,7 +131,9 @@ public sealed partial class CharactersPage
                     if (!MainWindow.Confirm($"Supprimer « {it.Name} » et ses images ?")) return;
                     if (await MainWindow.Instance.RunBusy($"Suppression de {it.Name}…", _ => Task.Run(() => studio.DeleteCharacter(it.Id)), "🗑️")) Refresh();
                 })));
-            if (PhotoSave.Exists(studio.CharacterDir(it.Id))) text.Children.Add(Ui.Row(Ui.Button("🎨 Modifier les couleurs", async (_, _) => await EditColorsAsync(it))));
+            var look = Ui.Row(Ui.Button("🎬 Voir en mouvement", (_, _) => PreviewCreated(it)));
+            if (PhotoSave.Exists(studio.CharacterDir(it.Id))) look.Children.Add(Ui.Button("🎨 Modifier les couleurs", async (_, _) => await EditColorsAsync(it)));
+            text.Children.Add(look);
             var weapons = new CheckBox { Content = "🗡️ Peut ramasser les armes", IsChecked = it.CanPickupWeapons, Margin = new Thickness(0, 4, 0, 0), Foreground = Brushes.White };
             var holds = new CheckBox { Content = HoldText, IsChecked = it.HoldsWeapons, IsEnabled = it.CanPickupWeapons, Margin = new Thickness(0, 4, 0, 0), Foreground = Brushes.White };
             // Checked/Unchecked et non Click : la case marche aussi avec un lecteur d'écran.
@@ -150,7 +152,7 @@ public sealed partial class CharactersPage
             row.Children.Add(text);
             panel.Children.Add(row);
         }
-        return panel;
+        return Ui.Stack(RenewBanner(), panel);
     }
 
     private static BitmapSource? Picture(string file)

@@ -259,4 +259,20 @@ public class PhotoCharacterTests
         Assert.All(PhotoCharacter.Marks.Keys, k => Assert.Contains(k, names));
         Assert.True(names.Count - PhotoCharacter.Marks.Count < 70, $"{names.Count - PhotoCharacter.Marks.Count} images sans repère");
     }
+
+    [Fact]
+    public void Tete_cachee_le_bandeau_devient_des_cheveux_sans_laisser_de_trou()
+    {
+        var px = new byte[300 * 300 * 4];
+        void Fill(int x0, int y0, int x1, int y1, byte r, byte g, byte b) { for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) { int o = (y * 300 + x) * 4; (px[o], px[o + 1], px[o + 2], px[o + 3]) = (r, g, b, 255); } }
+        Fill(60, 60, 240, 150, 240, 180, 10);    // cheveux
+        Fill(60, 100, 240, 111, 0, 50, 170);     // bandeau
+        Fill(240, 100, 290, 111, 0, 50, 170);    // pan qui flotte
+        Fill(60, 150, 240, 280, 110, 150, 160);  // veste
+        var heads = PhotoHeads.Order.ToDictionary(v => v, _ => new RgbaImage(64, 64, new byte[64 * 64 * 4], premultiplied: false));
+        var done = new PhotoCharacter(PhotoColors.Default, heads).Paint("animatedsprites/sor4/playables/sprsor4axel/axel_anim0354", new RgbaImage(300, 300, px, premultiplied: false));
+        Assert.Equal(255, done.Pixels[(105 * 300 + 150) * 4 + 3]);
+        Assert.True(done.Pixels[(105 * 300 + 150) * 4] >= done.Pixels[(105 * 300 + 150) * 4 + 2], "encore bleu");
+        Assert.Equal(0, done.Pixels[(105 * 300 + 275) * 4 + 3]);
+    }
 }
