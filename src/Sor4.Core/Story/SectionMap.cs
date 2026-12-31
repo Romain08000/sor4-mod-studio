@@ -18,6 +18,9 @@ public static class SectionMap
     /// <summary>Force de la repeinte des jonctions : la bande est entièrement redessinée.</summary>
     public const double SeamStrength = 1.0;
 
+    /// <summary>Assez pour la carte la plus longue (40 000 px) avec des tronçons de 1 909 px : à 12, la fin d'une longue carte répétait son début.</summary>
+    public const int MaxSections = 24;
+
     /// <summary>
     /// Nombre de tronçons et largeur finale (px, à 1 400 de haut). <paramref name="wanted"/> = 0 : assez de tronçons pour la
     /// largeur voulue ; sinon ce nombre exact (la carte s'allonge s'il en faut plus, le début se répète s'il en faut moins).
@@ -25,7 +28,7 @@ public static class SectionMap
     public static (int Sections, int Width) Plan(int width, int wanted, int w, int h, int min, int max, int height = MapImage.StandardHeight)
     {
         int section = SectionWidth(w, h, height);
-        if (wanted <= 0) return (Math.Clamp((int)Math.Ceiling(width / (double)section), 1, 12), width);
+        if (wanted <= 0) return (Math.Clamp((int)Math.Ceiling(width / (double)section), 1, MaxSections), width);
         int n = Math.Clamp(wanted, 1, 12);
         return (n, Math.Clamp(Math.Max(width, n * section), min, max));
     }

@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [1.3.1] - 2026-12-31
+
+### Corrigé
+- 🧵 **Cartes de niveaux peintes par l'IA locale** : elles suivent maintenant la même méthode que Cloudflare (sol commun, un pilier à chaque rencontre de deux images). L'ancienne repeignait une bande étroite à chaque raccord et pouvait dédoubler des objets. Il faut le 9B ou le 4B dans Unsloth Studio ; sinon l'ancienne méthode reste utilisée.
+- 🗺️ **Longues cartes** : en mode automatique, au-delà d'environ 23 000 px, la fin de la carte pouvait répéter son début. Le nombre d'images suit maintenant la longueur.
+- ⏱️ Temps estimé des niveaux recalé sur cette méthode : environ 10 minutes pour 21 300 px avec le 9B sur une RTX 3060.
+
 ## [1.3.0] - 2026-12-31
 
 ### Ajouté

@@ -11,6 +11,8 @@ public class SectionMapTests
     {
         Assert.Equal(3258, SectionMap.SectionWidth(2048, 880));
         Assert.Equal((7, 21300), SectionMap.Plan(21300, 0, 2048, 880, 6000, 40000));
+        // Une longue carte a assez de tronçons pour ne pas répéter son début.
+        foreach (int width in new[] { 24400, 27500, 40000 }) { var (k, _) = SectionMap.Plan(width, 0, 1920, 1408, 6000, 40000); Assert.True(k * SectionMap.SectionWidth(1920, 1408) >= width); }
         var (n, w) = SectionMap.Plan(8000, 4, 2048, 880, 6000, 40000);
         Assert.Equal(4, n); Assert.Equal(4 * 3258, w);
     }

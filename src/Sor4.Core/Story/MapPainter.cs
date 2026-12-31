@@ -29,13 +29,17 @@ public sealed class MapPainter(AiClient client, Action<string> busy, Action<stri
     public async Task<RgbaImage> SectionsAsync(string scene, int target, int wanted, string style, string? title, bool arena, bool high,
         int minW, int maxW, IProgress<double>? progress = null, long? seedIn = null)
     {
-        var (w, h) = client.ImageSize;
+        // IA locale : même méthode que Cloudflare dès qu'un modèle qui suit une référence (9B ou 4B) est sur le PC.
+        // Repeindre seulement une bande à chaque raccord dédoublait les objets (essai des docks, 31/12/2026).
+        bool byFrame = client.EditsByReference;
+        if (!arena && !byFrame && await client.SeamModelAsync() is { } fix) { await client.EnsureLoadedAsync(fix, busy); byFrame = true; }
+        var (w, h) = byFrame ? FrameSize : client.ImageSize;
         int n;
         SectionPx = SectionMap.SectionWidth(w, h);
         (n, target) = arena ? (1, target) : SectionMap.Plan(target, wanted, w, h, minW, maxW);
         long seed = seedIn ?? Random.Shared.NextInt64(1, 1L << 40);
         var sections = new List<RgbaImage>();
-        bool framed = n > 1 && client.EditsByReference;
+        bool framed = n > 1 && byFrame;
         if (framed) return await FramedAsync(await DraftsAsync(scene, n, style, title, seed), scene, style, title, seed, target, high, progress);
         for (int i = 0; i < n; i++)
         {
@@ -57,16 +61,23 @@ public sealed class MapPainter(AiClient client, Action<string> busy, Action<stri
         return high ? await FinishAsync(map, StoryGenerator.ImagePrompt(scene, 0, 1, style), title) : map;
     }
 
+    /// <summary>
+    /// Forme d'un tronçon peint d'après le croquis. L'IA locale peint un mégapixel au plus : des tronçons presque carrés
+    /// sont moins agrandis que ses images larges de 2 048 x 880.
+    /// </summary>
+    (int W, int H) FrameSize => client.EditsByReference ? client.ImageSize : LocalFrame;
+    public static readonly (int W, int H) LocalFrame = (1920, 1408);
+
     /// <summary>Brouillons des tronçons : un mégapixel chacun.</summary>
     async Task<List<RgbaImage>> DraftsAsync(string scene, int n, string style, string? title, long seed)
     {
         var drafts = new List<RgbaImage>();
-        var (sw, sh) = client.ImageSize; var (dw, dh) = SectionFrame.DraftSize(SectionMap.SectionWidth(sw, sh));
+        var (sw, sh) = FrameSize; var (dw, dh) = SectionFrame.DraftSize(SectionMap.SectionWidth(sw, sh));
         byte[] sketch = TextureCodec.EncodePng(SectionFrame.Sketch(ChainedMap.FloorLine, 504, Math.Max(64, 504 * dh / dw)));
         for (int i = 0; i < n; i++)
         {
             busy($"✨ {Prefix(title)}brouillon {i + 1} sur {n}…");
-            var bytes = await client.DrawFromAsync(SectionFrame.DraftPrompt(scene, i, style, seed), sketch, null, 0, seed + 900 + i, default, dw, dh);
+            var bytes = await client.RedrawAsync(SectionFrame.DraftPrompt(scene, i, style, seed), sketch, seed + 900 + i, dw, dh);
             drafts.Add(await Task.Run(() => TextureCodec.DecodePng(bytes)));
         }
         return drafts;
@@ -75,7 +86,7 @@ public sealed class MapPainter(AiClient client, Action<string> busy, Action<stri
     /// <summary>Pose les brouillons bout à bout, prépare chaque raccord, puis repeint et coud des fenêtres qui se chevauchent.</summary>
     async Task<RgbaImage> FramedAsync(List<RgbaImage> drafts, string scene, string style, string? title, long seed, int target, bool high, IProgress<double>? progress)
     {
-        var (w, h) = client.ImageSize; int step = SectionMap.SectionWidth(w, h);
+        var (w, h) = FrameSize; int step = SectionMap.SectionWidth(w, h);
         var flat = await Task.Run(() =>
         {
             // Le pied des murs arrive là où les personnages marchent, pas à la médiane des brouillons.
