@@ -5,6 +5,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [1.2.0] - 2026-12-31
+
+### Ajouté
+- 🔎 **Contrôle automatique des personnages** : avant l'enregistrement d'un personnage créé depuis une photo, le logiciel cherche les trous dans les vêtements, les morceaux détachés du corps (tête, main) et, sur le corps d'Axel, les taches couleur peau. Les images douteuses sont montrées, défaut entouré, et vous choisissez d'enregistrer ou non. Le contrôle se fait aussi pendant la mise à jour en un clic.
+
+### Corrigé
+- 💪 **Corps d'Axel** : des avant-bras et des mains levés près de la tête étaient coupés du corps, des bouts de ruban restaient en l'air, des trous subsistaient dans la veste et des éclats couleur peau sur les chaussures.
+- 🧑 **Corps de Cherry** : tête décalée sur une image.
+- Les personnages déjà créés se corrigent avec « 🔄 Mettre à jour mes personnages », sans reprendre la photo.
+
 ## [1.1.0] - 2026-12-31
 
 ### Ajouté

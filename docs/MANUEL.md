@@ -300,6 +300,8 @@ Il faut une IA d'images réglée dans **Réglages ➜ 🤖** : l'IA locale (mod�
 
 **Mettre à jour les personnages en un clic** (1.1.0) : quand un personnage a été dessiné par une version plus ancienne, un bandeau « ✨ » apparaît au-dessus de la liste. Cliquez sur « 🔄 Mettre à jour mes personnages » : comptez une à deux minutes par personnage. Têtes, couleurs et réglages restent les mêmes, et la photo n'est pas nécessaire. Le jeu doit être fermé.
 
+**Contrôle avant l'enregistrement** (1.2.0) : si une image d'un personnage créé depuis une photo paraît anormale (trou, morceau détaché, tache), le logiciel la montre avec le défaut entouré. « Enregistrer quand même » garde le personnage, « Ne pas enregistrer » laisse tout comme avant. Le contrôle peut se tromper ; les taches ne sont cherchées que sur le corps d'Axel.
+
 **Voir un personnage en mouvement** (1.1.0) : cliquez sur « 🎬 Voir en mouvement », dans la liste ou avant d'enregistrer un nouveau personnage. Choisissez un mouvement à droite ; « ⏸️ Pause », « ◀️ » et « ▶️ » servent à regarder image par image, « 🐢 Au ralenti » à ralentir.
 
 **Changer les couleurs plus tard** : dans la liste des personnages créés, cliquez sur « 🎨 Modifier les couleurs », choisissez peau, cheveux ou vêtements, puis « 💾 Enregistrer ces couleurs ». Ni la photo ni l'IA ne sont nécessaires. Le logiciel garde les têtes dessinées, pas la photo.

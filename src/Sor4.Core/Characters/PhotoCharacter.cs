@@ -52,7 +52,7 @@ public sealed partial class PhotoCharacter
     public const string BodyOutfit = "animatedsprites/sor4/playables/sprsor4axel", BlazeOutfit = "animatedsprites/sor4/playables/sprsor4blaze", AdamOutfit = "animatedsprites/sor4/playables/sprsor4adam", CherryOutfit = "animatedsprites/sor4/playables/sprsor4cherry", FloydOutfit = "animatedsprites/sor4/playables/sprsor4floyd", ShivaOutfit = "animatedsprites/sor4/playables/sprsor4shiva_playable";
     public const int HeadSize = 768;
     /// <summary>À augmenter quand le dessin des personnages change : le logiciel propose alors de refaire ceux déjà créés.</summary>
-    public const int DrawingRevision = 1;
+    public const int DrawingRevision = 2;
     private const int Margin = 80;
 
     internal sealed class Mark
@@ -116,6 +116,9 @@ public sealed partial class PhotoCharacter
         foreach (var v in Enum.GetValues<HeadView>()) if (!heads.ContainsKey(v)) throw new ArgumentException($"Il manque une vue de la tête ({v}).");
         _c = colors; _heads = heads; _marks = marks ?? HeadMarks;
     }
+
+    /// <summary>Menton sur une image du corps d'Axel ; null si la tête est cachée ou l'image inconnue.</summary>
+    public static (double X, double Y)? ChinOf(string texture) => Marks.TryGetValue(texture, out var m) && m.Chin is { } c ? (c[0], c[1]) : null;
 
     /// <summary>Image du jeu (nom sans extension) → image du personnage. Une image sans repère (flammes, éclairs) reste telle quelle.</summary>
     public RgbaImage Paint(string texture, RgbaImage image)
@@ -271,6 +274,18 @@ public sealed partial class PhotoCharacter
                 var leather = PixelMask.CountIn(l, z.Length, i => (H[i] <= 13 || H[i] >= 350) && S[i] > .8 && V[i] < .68);
                 var p0 = pale; pale = _m.Where(i => p0[i] || (l[i] > 0 && z[l[i]] < 1000 && inside[l[i]] > .8 * z[l[i]] && (leather[l[i]] < .3 * z[l[i]] || (z[l[i]] < 450 && inside[l[i]] > .97 * z[l[i]]))));
             }
+            {
+                // Chaussures et plis bruns restants : la peau et les gants du jeu sont saturés à plus de 0,9, ces bruns-là jamais.
+                var warm = _m.Where(i => net[i] && !pale[i] && (H[i] <= 40 || H[i] >= 345)); var dull = _m.Where(i => warm[i] && S[i] < .86 && V[i] < .72);
+                var all = _m.BoxCount(warm, 9); var some = _m.BoxCount(dull, 9); var zone = _m.OpenCross(_m.Where(i => warm[i] && some[i] > .6 * all[i]), 1);
+                var l = _m.Label(zone, out var z); var p2 = pale; pale = _m.Where(i => p2[i] || (l[i] > 0 && z[l[i]] >= 40));
+                // Éclats bruns restés au milieu d'une chaussure ou d'un pli. Près de la tête, c'est le cou : on n'y touche pas.
+                l = _m.Label(_m.Where(i => warm[i] && !pale[i]), out z); var brown = PixelMask.CountIn(l, z.Length, i => S[i] < .88); var to = _m.Nearest(_m.Where(i => l[i] > 0)); var by = _m.Dilate(_m.Where(i => l[i] > 0), 3);
+                var rim = new int[z.Length]; var soft = new int[z.Length];
+                for (int i = 0; i < _n; i++) if (by[i] && l[i] == 0 && net[i]) { int id = l[to[i]]; rim[id]++; if (pale[i]) soft[id]++; }
+                bool Neck(int i) => _k.Chin is { } n && Math.Pow(i % _w - (_k.Left ? _w - 1 - (n[0] + Margin) : n[0] + Margin), 2) + Math.Pow(i / _w - n[1] - Margin, 2) < 90 * 90;
+                var p3 = pale; pale = _m.Where(i => p3[i] || (l[i] > 0 && z[l[i]] < 500 && brown[l[i]] > .4 * z[l[i]] && soft[l[i]] > .55 * rim[l[i]] && !Neck(i)));
+            }
             for (int i = 0; i < _n; i++) if (pale[i]) Set(px, i, c.Shirt, ShirtRamp, S[i] > .62 ? vm[i] * .82 : vm[i]);
             return px;
         }
@@ -321,12 +336,12 @@ public sealed partial class PhotoCharacter
             {
                 // Tête cachée : mèches déjà recoloriées. Le bandeau devient des cheveux là où il passe entre deux mèches ;
                 // ses pans qui flottent sont effacés, avec leur contour.
-                var g = m.Grow(band3, 9); var among = m.CloseCross(m.OpenCross(hair, 1), 9);
+                var whole = (byte[])ra.Clone(); var g = m.Grow(band3, 9); var among = m.CloseCross(m.OpenCross(hair, 1), 9);
                 var cloth = W(i => g[i] && H[i] is >= 195 and <= 255 && S[i] > .5 && op[i]); var tail = W(i => cloth[i] && !among[i]);
                 for (int i = 0; i < _n; i++) if (tail[i]) ra[i * 4 + 3] = 0; else if (cloth[i]) Set(ra, i, _p._c.Hair, HairRamp, V[i]);
                 var beside = m.Dilate(tail, 5); var kept = m.Dilate(m.OpenCross(W(i => op[i] && !tail[i] && V[i] > .22), 1), 3);
                 for (int i = 0; i < _n; i++) if (beside[i] && !kept[i] && V[i] <= .3) ra[i * 4 + 3] = 0;
-                Clean(ra); return ra;
+                Mend(ra, whole, vest, glove, tail, null); Clean(ra); return ra;
             }
 
             // --- repère de la tête : p le long du crâne vers le menton, q vers l'arrière ---

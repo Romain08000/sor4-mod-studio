@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Plateforme Windows" src="https://img.shields.io/badge/plateforme-Windows%2010%2F11-0078D6?style=for-the-badge&logo=windows&logoColor=white">
   <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8-512BD4?style=for-the-badge&logo=dotnet&logoColor=white">
-  <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-FF8A1F?style=for-the-badge">
+  <img alt="Version 1.2.0" src="https://img.shields.io/badge/version-1.2.0-FF8A1F?style=for-the-badge">
   <img alt="Statut : stable" src="https://img.shields.io/badge/statut-stable-2EA44F?style=for-the-badge">
   <img alt="Licence : à définir" src="https://img.shields.io/badge/licence-%C3%A0%20d%C3%A9finir-lightgrey?style=for-the-badge">
   <img alt="Solo uniquement" src="https://img.shields.io/badge/mode-solo%20uniquement-FF3D3D?style=for-the-badge">

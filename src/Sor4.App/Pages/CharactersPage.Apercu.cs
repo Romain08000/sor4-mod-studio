@@ -35,7 +35,7 @@ public sealed partial class CharactersPage
         var studio = Services.Studio; if (studio == null) return;
         var old = OutdatedCharacters(studio); if (old.Count == 0) return;
         if (_draft.Edited != null) EndColorEdit();   // ses images vont être remplacées
-        var renewed = new Dictionary<string, NewCharacter>();
+        var renewed = new Dictionary<string, NewCharacter>(); var doubts = new System.Collections.Concurrent.ConcurrentBag<Doubt>();
         bool ok = await MainWindow.Instance.RunBusy("Mise à jour des personnages…", p => Task.Run(() =>
         {
             try
@@ -47,7 +47,7 @@ public sealed partial class CharactersPage
                     var save = PhotoSave.Read(studio.CharacterDir(from.Id));
                     var c = from.Clone(); c.Id = "p" + Guid.NewGuid().ToString("N")[..10];
                     renewed[from.Id] = c;
-                    PreparePhotoCharacter(studio, c, new PhotoDraft { Body = PhotoBody.ByOutfit(c.Outfit), Colors = save.Colors, Heads = new(save.Heads) }, new Part01(p, n, old.Count));
+                    PreparePhotoCharacter(studio, c, new PhotoDraft { Body = PhotoBody.ByOutfit(c.Outfit), Colors = save.Colors, Heads = new(save.Heads) }, new Part01(p, n, old.Count), doubts);
                 }
                 studio.ReplaceCharacters(renewed);
             }
@@ -60,10 +60,13 @@ public sealed partial class CharactersPage
             }
         }), "🔄");
         if (!ok) return;
-        Services.Log($"Personnages mis à jour : {renewed.Count}.");
+        Services.Log($"Personnages mis à jour : {renewed.Count}, images à vérifier : {doubts.Count}.");
         string who = string.Join(", ", old.Select(c => c.Name));
         MainWindow.Instance.SetStatus($"{who} : dessin mis à jour ✨");
-        if (MainWindow.ShotDir == null) MainWindow.ShowInfo(old.Count == 1 ? $"« {who} » est à jour ✨" : $"{old.Count} personnages sont à jour ✨\n\n{who}");
+        string done = old.Count == 1 ? $"« {who} » est à jour ✨" : $"{old.Count} personnages sont à jour ✨\n\n{who}";
+        if (MainWindow.ShotDir != null) ShotDoubts(doubts);
+        else if (doubts.IsEmpty) MainWindow.ShowInfo(done);
+        else ThemedDialog.Show(done + $"\n\n🔎 {doubts.Count} image(s) à vérifier. Ce qui paraît anormal est entouré ; ce contrôle peut se tromper.", DialogKind.Info, extra: DoubtGallery(doubts));
         Refresh();
     }
 
@@ -229,6 +232,7 @@ public sealed partial class CharactersPage
     {
         while (_newFrom == null) await Task.Delay(200);
         var studio = Services.Studio!;
+        if (action == "controle") { ShotDamaged(); return; }
         if (action == "maj")
         {
             var before = studio.State.Characters.Select(c => (c.Id, c.Name)).ToList(); var game = studio.State.Settings.Characters.Select(c => c.Name).ToList();

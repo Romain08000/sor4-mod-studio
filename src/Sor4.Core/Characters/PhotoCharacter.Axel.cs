@@ -8,6 +8,7 @@ public sealed partial class PhotoCharacter
         private byte[] Join(byte[] ra, bool[] vest, bool[] vest5, bool[] glove, bool[] glove73, bool[] arm, bool[] gone, bool[] locks, bool[] ribbon, bool[] keep,
             double[] p, double[] q, double[] e, HeadView view, double cx, double cy, double ax, double ay, double L)
         {
+            var whole = (byte[])ra.Clone();
             var m = _m; var op = _op; double ux = ax / L, uy = ay / L; bool back = view == HeadView.Back, bent = view == HeadView.Down;
             double size = bent ? 1.04 : back ? 1.1 : 1.14; // taille de la tête par rapport à celle d'Axel
             bool[] W(Func<int, bool> f) => m.Where(f);
@@ -154,6 +155,7 @@ double ct = Math.Cos(tilt), st = Math.Sin(tilt), zoom = bent ? 1 : size;
             dense = m.BoxCount(vis, 3);
             for (int i = 0; i < _n; i++)
                 if (!vis[i] && touch[i] && dense[i] > 0) { int a = dense[i] * 255 / 9; if (a > f[i * 4 + 3]) { Paint(f, i, Ink); f[i * 4 + 3] = (byte)a; } }
+            Mend(f, whole, vest, glove, ribbon, e);
             Clean(f);
             return f;
         }

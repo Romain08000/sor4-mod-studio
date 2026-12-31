@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
@@ -320,15 +321,22 @@ public sealed partial class CharactersPage
     }
 
     /// <summary>Peint toutes les images d'un personnage d'après photo, son portrait, et garde de quoi le refaire.</summary>
-    private static int PreparePhotoCharacter(Sor4.Core.ModStudio studio, NewCharacter c, PhotoDraft d, IProgress<double>? p)
+    private static int PreparePhotoCharacter(Sor4.Core.ModStudio studio, NewCharacter c, PhotoDraft d, IProgress<double>? p, ConcurrentBag<Doubt> doubts)
     {
-        string dir = studio.CharacterDir(c.Id); var painter = Painter(d);
-        int images = NewCharacterBuilder.ExportImages(studio.Game.DataDir, NewCharacterBuilder.Textures(studio.LoadBase(), c.Source, c.Outfit), dir, Array.Empty<RecolorRule>(), p, paintNamed: painter.Paint);
+        string dir = studio.CharacterDir(c.Id); var painter = Painter(d); var colors = d.Body.Adapt(d.Colors); bool stains = c.Outfit == PhotoCharacter.BodyOutfit;
+        int images = NewCharacterBuilder.ExportImages(studio.Game.DataDir, NewCharacterBuilder.Textures(studio.LoadBase(), c.Source, c.Outfit), dir, Array.Empty<RecolorRule>(), p, paintNamed: Paint);
         var pose = TextureCodec.DecodePng(File.ReadAllBytes(NewCharacterBuilder.ImageFile(dir, d.Body.FirstPose)));
         double hue = (ColorMath.FromRgb(d.Colors.Jacket.R, d.Colors.Jacket.G, d.Colors.Jacket.B).H + 180) % 360;
         NewCharacterBuilder.DrawGui(dir, pose, new Hsv(hue, 0.6, 0.75));
         new PhotoSave(d.Colors, d.Heads).Write(dir);
         return images;
+
+        RgbaImage Paint(string name, RgbaImage game)
+        {
+            var done = painter.Paint(name, game); if (ReferenceEquals(done, game) || CharacterCheck.IsReviewed(name)) return done;
+            var flaws = CharacterCheck.Check(game, done, colors, stains, PhotoCharacter.ChinOf(name)); if (flaws.Count > 0) doubts.Add(new Doubt(name, done, flaws));
+            return done;
+        }
     }
 
     private async Task CreateFromPhotoAsync()
@@ -346,18 +354,25 @@ public sealed partial class CharactersPage
             Id = "p" + Guid.NewGuid().ToString("N")[..10], Name = d.Name.Trim(), Source = source.Character, Outfit = _draft.Body.Outfit,
             Health = d.Health, Damage = d.Damage / 100, CanPickupWeapons = d.Edited?.CanPickupWeapons ?? d.Weapons, HoldsWeapons = d.Edited?.HoldsWeapons ?? d.Holds,
         };
-        int images = 0;
+        int images = 0; var doubts = new ConcurrentBag<Doubt>();
         bool ok = await MainWindow.Instance.RunBusy($"{(d.Edited != null ? "Nouvelles couleurs" : "Création")} de {c.Name}… (ses images sont préparées une à une)", p => Task.Run(() =>
         {
             string dir = studio.CharacterDir(c.Id);
             try
             {
-                images = PreparePhotoCharacter(studio, c, d, p);
-                studio.AddCharacter(c, old?.Id);
+                images = PreparePhotoCharacter(studio, c, d, p, doubts);
+                if (doubts.IsEmpty) studio.AddCharacter(c, old?.Id);
             }
             catch { try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { /* dossier occupé : sans conséquence */ } throw; }
         }), "🌟");
         if (!ok) return;
+        if (!doubts.IsEmpty)
+        {
+            string dir = studio.CharacterDir(c.Id);
+            bool keep = AcceptDoubts(c.Name, doubts);
+            if (keep) keep = await MainWindow.Instance.RunBusy($"{c.Name} : enregistrement dans le jeu…", _ => Task.Run(() => studio.AddCharacter(c, old?.Id)), "🌟");
+            if (!keep) { try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* dossier occupé : sans conséquence */ } return; }
+        }
         if (d.Edited != null)
         {
             EndColorEdit(); MainWindow.Instance.SetStatus($"{c.Name} a ses nouvelles couleurs 🎨");
