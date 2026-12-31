@@ -324,3 +324,10 @@ SOR4ModStudio.sln
 - `NewMapSpec.SectionPx` garde la largeur des tronçons pour retrouver les raccords (0 = carte d'avant la 0.3.4, -1 = inconnue).
 - 0.3.4 : `MapPlaces` relie un lieu (`NewMapSpec.Place`, sinon mots de la description) à ses dessins embarqués (`Levels/Decors/*.png`) et à ses `DestroyableObjectData`. `MapSupports.Paint` peint les lance-flammes dans la carte : bouche (`Mouths`) à `JetAbove` = 52 px au-dessus du point du danger ; la buse du jeu n'est plus posée. `CrateFor` choisit l'objet, sauf `MapStop.CrateChosen`. `TweakEngineRevision` 37.
 - Mode capture : dessin forcé sans écran (`App.DrawWithoutDisplay`), sinon les images sont vides quand la session Windows est en arrière-plan.
+
+## « Reprendre ? » en Survie (1.4.0)
+- `SurvivalResumeEngine` (Core) : avec `Ask`, aucune vie n'est donnée d'avance. À la mort d'un joueur sans vie, il attend `AskDelayFrames` (45 images ; la fin de partie arrive vers 215), fige le jeu, pose la question, puis écrit 1 vie dans toutes les copies de la partie si la réponse est oui. Le jeu dépense lui-même cette vie pour faire revenir le personnage.
+- `WindowsGameFreezer` : `NtCreateProcessStateChange` (Windows 11), dont l'objet relance le jeu si le logiciel s'arrête brusquement ; sinon `NtSuspendProcess`, relancé à la fermeture normale. Si le gel ou la fenêtre échoue, le retour est automatique.
+- `ResumePrompt` (App) : fenêtre transparente sur son propre fil, qui ne prend jamais le premier plan. Clavier par crochet `WH_KEYBOARD_LL` (appuis retenus, relâchements transmis), manette par XInput. Appuis ignorés pendant 700 ms.
+- La recherche en mémoire dure plus d'une seconde : elle est évitée tant que la copie suivie avance ou qu'un joueur est à terre, sinon la question arriverait après la fin de partie.
+- Piège d'essai : une fenêtre qui appelle `SetForegroundWindow` ou attend le jeu reste bloquée tant qu'il est figé.

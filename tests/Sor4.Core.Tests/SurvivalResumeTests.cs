@@ -159,4 +159,92 @@ public class SurvivalResumeTests
         e.Tick();
         Assert.Equal(2, Continues(m));
     }
+
+    private sealed class FakeFreezer : IGameFreezer
+    {
+        public bool Works = true, Frozen; public int Times;
+        public bool Freeze() { Times++; return Frozen = Works; }
+        public void Resume() => Frozen = false;
+    }
+
+    private static (SurvivalResumeEngine E, FakeFreezer F, List<ResumeQuestion> Q) Asking(FakeMemory m, Func<bool?> answer, int lives = 2)
+    {
+        var f = new FakeFreezer(); var q = new List<ResumeQuestion>(); var t = DateTime.UtcNow;
+        var e = new SurvivalResumeEngine(m, () => new SurvivalResumeSettings { Enabled = true, Lives = lives, Stars = 2 }, () => t = t.AddSeconds(1));
+        e.Freezer = f;
+        e.AskPlayer = x => { Assert.Equal(f.Works, f.Frozen); q.Add(x); return answer(); };
+        return (e, f, q);
+    }
+
+    private static List<string> Die(FakeMemory m, SurvivalResumeEngine e, int frame, int player = 0)
+    {
+        SetPlayer(m, player, Continues(m, player), 0, 0); m.I32(Gs + 64, frame);
+        var ev = e.Tick().ToList();
+        m.I32(Gs + 64, frame + SurvivalResumeEngine.AskDelayFrames); ev.AddRange(e.Tick());
+        return ev;
+    }
+
+    [Fact]
+    public void Question_Oui_Rend_Une_Vie_Jusqu_Au_Nombre_Choisi()
+    {
+        var m = Game(0, 0); var (e, f, q) = Asking(m, () => true);
+        e.Tick();
+        Assert.Equal(0, Continues(m)); Assert.Equal(2, Stars(m));      // rien d'avance : tout passe par la question
+        for (int n = 1; n <= 2; n++)
+        {
+            Die(m, e, n * 1000);
+            Assert.Equal(n, q.Count); Assert.Equal(3 - n, q[^1].Remaining); Assert.False(f.Frozen);
+            Assert.Equal(1, Continues(m));
+            SetPlayer(m, 0, 0, 100 << 16, 1); m.I32(Gs + 64, n * 1000 + 200);
+            Assert.Contains(e.Tick(), x => x.Contains($"restantes : {2 - n}"));
+            Assert.Equal(2, Stars(m));
+        }
+        Die(m, e, 5000);
+        Assert.Equal(2, q.Count); Assert.Equal(0, Continues(m));       // plus de reprise : fin normale, sans question
+    }
+
+    [Fact]
+    public void Question_Non_Laisse_La_Partie_Finir_Et_N_Est_Posee_Qu_Une_Fois()
+    {
+        var m = Game(0, 0); var (e, f, q) = Asking(m, () => false);
+        e.Tick(); Die(m, e, 1000); m.I32(Gs + 64, 1100); e.Tick();
+        Assert.Single(q); Assert.Equal(0, Continues(m)); Assert.False(f.Frozen);
+    }
+
+    [Fact]
+    public void Question_Attend_La_Chute_Et_Ne_Vient_Pas_Apres_La_Fin()
+    {
+        var m = Game(0, 0); var (e, _, q) = Asking(m, () => true);
+        e.Tick(); SetPlayer(m, 0, 0, 0, 0); m.I32(Gs + 64, 1000); e.Tick(); m.I32(Gs + 64, 1020); e.Tick();
+        Assert.Empty(q);
+        m.Data[Gs + SurvivalResumeEngine.OffGameOver - Heap] = 1; m.I32(Gs + 64, 1300); e.Tick();
+        Assert.Empty(q); Assert.Equal(0, Continues(m));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Question_Impossible_Reprend_Tout_Seul_Et_Relance_Le_Jeu(bool freezes)
+    {
+        var m = Game(0, 0); var (e, f, _) = Asking(m, () => throw new InvalidOperationException("écran indisponible")); f.Works = freezes;
+        e.Tick(); Die(m, e, 1000);
+        Assert.Equal(1, Continues(m)); Assert.False(f.Frozen);
+    }
+
+    [Fact]
+    public void Question_Ne_Concerne_Que_Le_Joueur_A_Terre()
+    {
+        var m = Game(0, 0, players: 2); var (e, _, q) = Asking(m, () => true);
+        e.Tick(); Die(m, e, 1000, player: 1);
+        Assert.Equal(new ResumeQuestion(2, 2, 2), Assert.Single(q));
+        Assert.Equal(0, Continues(m, 0)); Assert.Equal(1, Continues(m, 1));
+    }
+
+    [Fact]
+    public void Question_Jamais_En_Histoire()
+    {
+        var m = Game(2, 1); var (e, f, q) = Asking(m, () => true);
+        e.Tick(); SetPlayer(m, 0, 0, 0, 0); Die(m, e, 1000);
+        Assert.Empty(q); Assert.Equal(0, f.Times);
+    }
 }

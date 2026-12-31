@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Plateforme Windows" src="https://img.shields.io/badge/plateforme-Windows%2010%2F11-0078D6?style=for-the-badge&logo=windows&logoColor=white">
   <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8-512BD4?style=for-the-badge&logo=dotnet&logoColor=white">
-  <img alt="Version 1.3.4" src="https://img.shields.io/badge/version-1.3.4-FF8A1F?style=for-the-badge">
+  <img alt="Version 1.4.0" src="https://img.shields.io/badge/version-1.4.0-FF8A1F?style=for-the-badge">
   <img alt="Statut : stable" src="https://img.shields.io/badge/statut-stable-2EA44F?style=for-the-badge">
   <img alt="Licence : à définir" src="https://img.shields.io/badge/licence-%C3%A0%20d%C3%A9finir-lightgrey?style=for-the-badge">
   <img alt="Solo uniquement" src="https://img.shields.io/badge/mode-solo%20uniquement-FF3D3D?style=for-the-badge">
@@ -54,7 +54,7 @@
 | 👊 | **Ennemis** | Dégâts de leurs coups (25 % à 200 %) et leur vie (25 % à 300 %), boss compris. |
 | 🍗 | **Nourriture et armes** | Nourriture qui soigne jusqu'à 3 fois plus, armes jusqu'à 5 fois plus solides. |
 | 🎚️ | **Profils en un clic** | Détente, Famille, Difficile ou Jeu d'origine. |
-| 🔁 | **Reprise en Survie** | À chaque mort en Survie, le personnage revient sur place avec les étoiles choisies (jusqu'à 25), autant de fois que vous l'avez réglé. Aucun fichier modifié. |
+| 🔁 | **Reprise en Survie** | À chaque mort en Survie, le jeu se met en pause et demande « Reprendre ? » : le personnage revient sur place avec les étoiles choisies (jusqu'à 25), autant de fois que vous l'avez réglé. Retour automatique au choix. Aucun fichier modifié. |
 | 🗂️ | **Vos parties** | Copie de la sauvegarde du jeu en un clic, et retour à une copie. |
 | 🎨 | **Personnages** | Raccourcis propres à chaque personnage (Jupe, Bottes, Pelage, Gants…), ou clic sur une partie, puis une couleur, ombres gardées, vêtements noirs et tenues rétro compris ; ou vos propres images. Aperçu avant/après. |
 | 🛠️ | **Niveaux** | Créez vos niveaux sur une carte neuve (dessinée par l'IA, votre image, ou assemblée à partir de morceaux de rue des niveaux du jeu) : à chaque étape, les ennemis ligne par ligne (type et nombre), leur arrivée (par groupes, un par un, d'un coup) et leur côté ; animations du jeu (pluie sur tout l'écran, feuilles, torches, bougies, avec supports dessinés par le logiciel ; pas de flammes automatiques sur une image peinte par l'IA), événements d'étape (grille de prison qui s'ouvre et libère des ennemis, porte défoncée, lance-flammes), pièges du jeu (jets de vapeur, jets de lave) et armes posées au sol, choisis automatiquement d'après le décor ; glissez-les dans une colonne de 12 chapitres (complétée par les chapitres d'origine). 38 décors prêts à l'emploi, import en masse d'un dossier d'images, suppression de plusieurs niveaux d'un coup. |
@@ -107,7 +107,6 @@
 ## 🧭 Feuille de route
 
 Voir [PHASES.md](PHASES.md) et le [journal des modifications](CHANGELOG.md). Prochaines étapes :
-- reprise en Survie avec une question dans le jeu (« Reprendre ? ») ;
 - arènes de Survie : importer une arène (carte ou image), comme pour les niveaux, et y placer objets (tonneaux, armes…), décors (boules, rochers…) et événements (volcans, flammes…) ;
 - éditeur de carte (niveaux et arènes) : un onglet dédié pour placer précisément, à la souris, objets, décors et événements sur la carte.
 

@@ -5,6 +5,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [1.4.0] - 2027-01-01
+
+### Ajouté
+- ❓ **« Reprendre ? » dans le jeu, en Survie et en Combat de boss** : à chaque mort, le jeu se met en pause et pose la question par-dessus l'image, avec le nombre de reprises restantes. Oui : le personnage revient sur place avec ses étoiles. Non : la partie se termine normalement. Réponse au clavier, à la manette ou à la souris.
+- 🎛️ Réglages ➜ Survie : une case permet de garder l'ancien retour automatique. Si la reprise en Survie était déjà activée, la question l'est aussi.
+
+### Modifié
+- Avec la question, les reprises ne sont plus données d'avance : elles sont comptées une par une, à chaque « Oui ».
+
 ## [1.3.4] - 2026-12-31
 
 ### Corrigé

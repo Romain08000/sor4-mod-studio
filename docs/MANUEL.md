@@ -568,8 +568,14 @@ Les réglages **ne se cumulent pas** : appliquer deux fois « 150 % » donne tou
 ### 14.7 Reprise en Survie 🔁 (onglet 🏟️ Survie)
 - Cochez **Activer la reprise en Survie**, puis choisissez le **nombre de reprises par partie** et le **minimum d'étoiles** (jusqu'à 25). C'est pris en compte tout de suite, sans « Appliquer ».
 - Laissez SOR4 Mod Studio ouvert pendant que vous jouez : il agit dans la partie en cours, sans modifier aucun fichier du jeu.
-- Au début d'une partie de Survie, chaque joueur reçoit les reprises et les étoiles choisies. À chaque mort, le personnage revient sur place et ses étoiles remontent au minimum choisi.
-- Le jeu n'affiche pas ce compteur : les reprises s'affichent dans la barre en bas de l'appli.
+- **❓ Demander « Reprendre ? » dans le jeu** (1.4.0, coché par défaut) : à chaque mort, le jeu se met en pause et la question s'affiche par-dessus, avec les reprises restantes.
+  - **OUI** : le personnage revient sur place et ses étoiles remontent au minimum choisi.
+  - **NON** : la partie se termine normalement, avec son score.
+  - Clavier : flèches pour choisir, Entrée pour valider, Échap pour arrêter. Manette : croix ou stick, Ⓐ pour valider, Ⓑ pour arrêter. La souris marche aussi.
+  - Quand il ne reste plus de reprise, la partie se termine sans question.
+  - Si le logiciel se ferme pendant la question, le jeu repart tout seul (vérifié sous Windows 11).
+- **Case décochée** : le retour est automatique, sans question. Les reprises restantes s'affichent dans la barre en bas de l'appli.
+- Le **Combat de boss** fonctionne de la même façon, car il se joue lui aussi sans vie de réserve.
 - Le mode Histoire n'est pas touché.
 
 ### 14.8 Vos parties 🗂️ (onglet 📁 Dossiers et sauvegardes)
@@ -637,6 +643,5 @@ L'IA ne touche jamais aux règles du jeu : les ennemis, étapes, objets et boss 
 - **Un mod d'images n'installe rien** : ouvrez son **📋 Rapport**. Si les images sont « ambiguës », utilisez **🎯 Remplace quel personnage ?** ; si elles sont « inconnues », le mod vise des textures qui n'existent pas dans votre version du jeu.
 
 ## 16. Ce que le logiciel ne fait pas encore
-- Demander « Reprendre ? » dans le jeu en Survie (la reprise est automatique pour l'instant).
 - Ajouter un vrai nouveau mode au menu du jeu (la Survie personnalisée remplace la Survie d'origine tant qu'elle est choisie).
 - Dessiner de nouveaux coups ou de nouvelles animations : un personnage en plus reprend ceux d'un personnage du jeu.

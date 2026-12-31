@@ -11,9 +11,14 @@ public sealed class SurvivalResumeSettings
     public int Lives { get; set; } = 3;
     /// <summary>Étoiles minimum au début et à chaque reprise.</summary>
     public int Stars { get; set; } = 1;
+    /// <summary>Poser la question « Reprendre ? » dans le jeu à chaque mort ; sinon le retour est automatique.</summary>
+    public bool Ask { get; set; } = true;
 
     public SurvivalResumeSettings Clone() => (SurvivalResumeSettings)MemberwiseClone();
 }
+
+/// <summary>Question « Reprendre ? » : joueur (à partir de 1), nombre de joueurs, reprises encore disponibles.</summary>
+public sealed record ResumeQuestion(int Player, int Players, int Remaining);
 
 /// <summary>Accès à la mémoire du processus du jeu (abstrait pour les tests).</summary>
 public interface IGameMemory
@@ -51,6 +56,15 @@ public sealed class SurvivalResumeEngine
     private int[] _lastLife = Array.Empty<int>();
     private DateTime[] _respawnUntil = Array.Empty<DateTime>();
     private long _mainAddress;
+    private int[] _used = Array.Empty<int>(), _deadFrame = Array.Empty<int>();
+    private bool[] _answered = Array.Empty<bool>();
+    private int _seenFrame = -1;
+    /// <summary>Images laissées entre la mort et la question : la chute se voit, et la fin de partie (vers 215 images) est encore loin.</summary>
+    public const int AskDelayFrames = 45;
+    /// <summary>Fige le jeu pendant la question. Sans lui (ou sans <see cref="AskPlayer"/>), le retour est automatique.</summary>
+    public IGameFreezer? Freezer { get; set; }
+    /// <summary>Pose la question, le jeu étant figé : vrai = reprendre, faux = arrêter, null = impossible de demander.</summary>
+    public Func<ResumeQuestion, bool?>? AskPlayer { get; set; }
     /// <summary>Messages de diagnostic pour le journal de l'appli.</summary>
     public Action<string>? Diag { get; set; }
 
@@ -122,7 +136,12 @@ public sealed class SurvivalResumeEngine
         if (!s.Enabled) return events;
 
         var views = _candidates.Select(ReadGame).Where(v => v != null).Select(v => v!).ToList();
-        if (views.Count == 0 || _now() - _lastScan > TimeSpan.FromSeconds(5))
+        bool asking = s.Ask && Freezer != null && AskPlayer != null;
+        // Une recherche dure plus d'une seconde : avec la question, on l'évite tant que la copie suivie avance ou qu'un joueur est à terre.
+        var known = asking && _granted ? views.FirstOrDefault(v => v.Address == _mainAddress) : null;
+        bool steady = known != null && (known.Frames != _seenFrame || known.Players.Any(p => p.Life <= 0));
+        if (known != null) _seenFrame = known.Frames;
+        if (views.Count == 0 || !steady && _now() - _lastScan > TimeSpan.FromSeconds(5))
         {
             _candidates = Scan();
             _lastScan = _now();
@@ -160,15 +179,17 @@ public sealed class SurvivalResumeEngine
             foreach (var v in views)
                 for (int i = 0; i < v.Players.Length; i++)
                 {
-                    WriteInt(v, i, OffContinues, Math.Max(v.Players[i].Continues, s.Lives));
+                    if (!asking) WriteInt(v, i, OffContinues, Math.Max(v.Players[i].Continues, s.Lives));
                     WriteInt(v, i, OffStars, Math.Max(v.Players[i].Stars, s.Stars));
                 }
             _granted = true;
             int n = main.Players.Length;
-            _lastContinues = main.Players.Select(p => Math.Max(p.Continues, s.Lives)).ToArray();
+            _lastContinues = main.Players.Select(p => asking ? p.Continues : Math.Max(p.Continues, s.Lives)).ToArray();
             _lastLife = main.Players.Select(p => p.Life).ToArray();
             _respawnUntil = new DateTime[n];
-            events.Add($"Survie : {s.Lives} reprise(s) et {s.Stars} étoile(s) données à chaque joueur.");
+            _used = new int[n]; _deadFrame = Enumerable.Repeat(-1, n).ToArray(); _answered = new bool[n];
+            events.Add(asking ? $"Survie : « Reprendre ? » sera demandé à chaque mort ({s.Lives} reprise(s) au plus par joueur)."
+                : $"Survie : {s.Lives} reprise(s) et {s.Stars} étoile(s) données à chaque joueur.");
             return events;
         }
         if (!_granted) return events;
@@ -181,8 +202,9 @@ public sealed class SurvivalResumeEngine
             bool revived = _lastLife[i] <= 0 && p.Life > 0;
             if (lostLife || revived)
             {
+                if (lostLife && !asking) _used[i]++;
                 if (_now() > _respawnUntil[i])
-                    events.Add($"Reprise : le joueur {i + 1} revient sur place (reprises restantes : {p.Continues}).");
+                    events.Add($"Reprise : le joueur {i + 1} revient sur place (reprises restantes : {(asking ? Math.Max(0, s.Lives - _used[i]) : p.Continues)}).");
                 // Le jeu remet ses propres étoiles pendant la réapparition : on maintient le minimum quelques secondes.
                 _respawnUntil[i] = _now().AddSeconds(4);
             }
@@ -191,8 +213,36 @@ public sealed class SurvivalResumeEngine
                     if (i < v.Players.Length && v.Players[i].Stars < s.Stars) WriteInt(v, i, OffStars, s.Stars);
             _lastContinues[i] = p.Continues;
             _lastLife[i] = p.Life;
+            if (p.Life > 0) { _deadFrame[i] = -1; _answered[i] = false; }
+            else if (_deadFrame[i] < 0) _deadFrame[i] = main.Frames;
+            if (asking && !_answered[i] && p.Life <= 0 && p.Continues == 0 && _used[i] < s.Lives && main.Frames - _deadFrame[i] >= AskDelayFrames)
+                AskResume(i, main.Players.Length, s, events);
         }
         return events;
+    }
+
+    /// <summary>Jeu figé, demande au joueur s'il reprend ; « oui » lui rend une vie, que le jeu dépense aussitôt pour le faire revenir.</summary>
+    private void AskResume(int i, int players, SurvivalResumeSettings s, List<string> events)
+    {
+        _answered[i] = true;
+        if (!Freezer!.Freeze()) Diag?.Invoke("Windows refuse de figer le jeu : retour automatique");
+        try
+        {
+            // La partie a pu finir juste avant d'être figée.
+            if (ReadGame(_mainAddress) is not { GameOver: false }) return;
+            int left = s.Lives - _used[i];
+            bool? answer = null;
+            try { answer = AskPlayer!(new ResumeQuestion(i + 1, players, left)); }
+            catch (Exception ex) { Diag?.Invoke("question impossible, retour automatique : " + ex.Message); }
+            Diag?.Invoke($"« Reprendre ? », joueur {i + 1} : {(answer switch { true => "oui", false => "non", _ => "pas de question possible, retour automatique" })}");
+            if (answer == false) { events.Add($"Le joueur {i + 1} a choisi d'arrêter."); return; }
+            _used[i]++;
+            _candidates = Scan(); _lastScan = _now();
+            foreach (var v in _candidates.Select(ReadGame))
+                if (v != null && i < v.Players.Length) WriteInt(v, i, OffContinues, 1);
+            _lastContinues[i] = 1;
+        }
+        finally { Freezer.Resume(); }
     }
 
     private void WriteInt(GameView v, int player, int offset, int value) =>

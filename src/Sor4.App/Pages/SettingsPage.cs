@@ -139,6 +139,7 @@ public sealed partial class SettingsPage : UserControl, IRefreshable
         // Reprise en Survie
         var sr = studio.State.SurvivalResume;
         var srOn = new CheckBox { Content = "🔁 Activer la reprise en Survie", IsChecked = sr.Enabled, FontWeight = FontWeights.Bold };
+        var srAsk = new CheckBox { Content = "❓ Demander « Reprendre ? » dans le jeu à chaque mort (décoché : retour automatique)", IsChecked = sr.Ask, IsEnabled = sr.Enabled, Margin = new Thickness(24, 4, 0, 4) };
         var livesLabel = Ui.Text("", 14, FontWeights.Black, Ui.Res("Violet"));
         var starsLabel = Ui.Text("", 14, FontWeights.Black, Ui.Res("Violet"));
         var lives = new Slider { HorizontalAlignment = HorizontalAlignment.Left, Minimum = 1, Maximum = 9, TickFrequency = 1, IsSnapToTickEnabled = true, Value = sr.Lives, Width = 360 };
@@ -150,17 +151,18 @@ public sealed partial class SettingsPage : UserControl, IRefreshable
         }
         void SaveSr()
         {
-            sr.Enabled = srOn.IsChecked == true; sr.Lives = (int)lives.Value; sr.Stars = (int)stars.Value;
+            sr.Enabled = srOn.IsChecked == true; sr.Ask = srAsk.IsChecked == true; srAsk.IsEnabled = sr.Enabled; sr.Lives = (int)lives.Value; sr.Stars = (int)stars.Value;
             studio.SaveState();
         }
         lives.ValueChanged += (_, _) => { UpdSr(); SaveSr(); };
         stars.ValueChanged += (_, _) => { UpdSr(); SaveSr(); };
         srOn.Checked += (_, _) => SaveSr(); srOn.Unchecked += (_, _) => SaveSr();
+        srAsk.Checked += (_, _) => SaveSr(); srAsk.Unchecked += (_, _) => SaveSr();
         UpdSr();
         var resumeCard = (Ui.Card(Ui.Stack(
             Ui.Sub("🔁 Reprise en Survie"),
-            Ui.Muted("Quand vous mourez en Survie, votre personnage revient sur place, au même niveau et avec les bonus déjà choisis, tant qu'il reste des reprises. Le jeu n'affiche pas ce compteur en Survie : la barre d'état du logiciel indique chaque reprise. Laissez le logiciel ouvert pendant la partie. Aucun fichier du jeu n'est modifié ; s'applique tout de suite, sans « Appliquer »."),
-            srOn, livesLabel, lives, starsLabel, stars), Ui.Res("Violet")));
+            Ui.Muted("Quand vous mourez en Survie ou en Combat de boss, le jeu se met en pause et demande « Reprendre ? ». Oui : votre personnage revient sur place, au même niveau et avec les bonus déjà choisis. Non : la partie se termine normalement. Laissez le logiciel ouvert pendant la partie. Aucun fichier du jeu n'est modifié ; s'applique tout de suite, sans « Appliquer »."),
+            srOn, srAsk, livesLabel, lives, starsLabel, stars), Ui.Res("Violet")));
 
 
         // Profils en un clic : remplissent les cases et curseurs ; « Appliquer » écrit les réglages.
