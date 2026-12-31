@@ -100,7 +100,7 @@ public sealed partial class LevelsPage : UserControl, IRefreshable, IShotStep
             Ui.Sub("🗺️ Mes niveaux"),
             _list,
             Ui.Row(Ui.Button("➕ Créer un niveau", (_, _) => StartEdit(NewLevel(), true))),
-            Ui.Row(Ui.Button("📥 Importer des cartes", async (_, _) => await ImportManyAsync()))), Ui.Res("Orange"));
+            Ui.Row(Ui.Button("📥 Importer des cartes", async (_, _) => await ImportManyAsync())), Ui.Row(ShareBox.OpenButton())), Ui.Res("Orange"));
         _editor = new StackPanel();
         _slots = Ui.Stack();
         var slotsCard = Ui.Card(Ui.Stack(

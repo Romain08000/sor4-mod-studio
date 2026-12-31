@@ -67,7 +67,7 @@ public sealed partial class SurvivalPage
             t.VerticalAlignment = VerticalAlignment.Center; t.Width = 520;
             var b = Ui.Button("✏️ Modifier", (_, _) => StartArena(lv.Clone()));
             AutomationProperties.SetName(b, "Modifier l'arène " + lv.Name);
-            list.Children.Add(Ui.Row(t, b));
+            list.Children.Add(Ui.Row(t, b, ShareBox.For(lv)));
         }
         var create = Ui.Button("➕ Créer une arène", (_, _) =>
         {
@@ -86,7 +86,7 @@ public sealed partial class SurvivalPage
             Ui.Muted("Une arène est une carte neuve, de la taille d'un écran, ajoutée à un lieu de la Survie (usine, volcan, temple…). " +
                      "Les vagues, la musique, les armes et la sortie vers le niveau suivant restent celles du jeu ; c'est le décor qui est nouveau, " +
                      "avec les pièges et les objets au sol que vous choisissez. Cochez-la ensuite dans une survie (ci-dessous) pour la jouer."),
-            list, Ui.Row(create, random, set),
+            list, Ui.Row(create, random, set, ShareBox.OpenButton()),
             QualityBox.Build(() => Enumerable.Repeat(NewMapBuilder.ArenaDefaultWidthPx, Math.Max(1, OpenBiomes().Count)).ToList(), arena: true).View,
             Ui.Muted("🎲 « Au hasard » tire un lieu, une de ses scènes, l'ambiance et les objets au sol, puis l'IA peint l'image : il ne reste qu'à enregistrer. " +
                      "« Une arène par lieu » en crée une dans chacun des lieux, d'un coup, et prépare une survie qui les joue toutes.")), Ui.Res("J1"));
@@ -103,7 +103,7 @@ public sealed partial class SurvivalPage
     private static RgbaImage FitArenaImage(NewMapSpec spec, RgbaImage img, string source)
     {
         var fit = NewMapBuilder.FitArena(img, out double k);
-        spec.Source = source; spec.WidthPx = fit.Width; spec.HeightPx = fit.Height;
+        spec.Source = source; spec.GameArt = false; spec.WidthPx = fit.Width; spec.HeightPx = fit.Height;
         spec.FloorBottomPx = (int)Math.Round(spec.FloorBottomPx * k); spec.FloorTopPx = (int)Math.Round(spec.FloorTopPx * k);
         if (spec.FloorTopPx > spec.HeightPx - 40) spec.FloorTopPx = 420;
         return fit;
@@ -369,7 +369,7 @@ public sealed partial class SurvivalPage
                     }), "🧱");
                     if (!ok || made == null) return;
                     spec.FloorBottomPx = GameDecors.TargetFloorBottom; spec.FloorTopPx = GameDecors.TargetFloorTop;
-                    SetImage(made, NewMapSpec.SourceImage);
+                    SetImage(made, NewMapSpec.SourceImage); spec.GameArt = true;
                     pieces.Children.Clear();
                 };
                 pieces.Children.Add(pick);
@@ -387,7 +387,7 @@ public sealed partial class SurvivalPage
         {
             var img = ArenaImage(spec); var edited = img;
             if (!VisualLevelEditor.Open(spec, ref edited, c => c)) return;
-            if (!ReferenceEquals(edited, img)) { _arenaImage = edited; if (spec.Source == NewMapSpec.SourceDrawn) spec.Source = NewMapSpec.SourceImage; }
+            if (!ReferenceEquals(edited, img)) { _arenaImage = edited; if (spec.Source == NewMapSpec.SourceDrawn) { spec.Source = NewMapSpec.SourceImage; spec.GameArt = false; } }
             Build();
             MainWindow.Instance.SetStatus("Placement repris de l'éditeur visuel ✅ (pensez à enregistrer l'arène)");
         });

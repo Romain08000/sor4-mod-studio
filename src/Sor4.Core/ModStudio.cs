@@ -754,6 +754,16 @@ public sealed class ModStudio
     /// <summary>Dossier d'un personnage créé : ses images, son portrait, sa case et son visage.</summary>
     public string CharacterDir(string id) => Path.Combine(Paths.Root, "personnages", "nouveaux", id);
 
+    /// <summary>Garde un personnage déjà préparé sans le mettre dans le jeu (il n'y a plus de place).</summary>
+    public void KeepCharacter(Sor4.Core.Characters.NewCharacter c) { PutCharacter(State.Characters, c, null); SaveState(); }
+
+    /// <summary>Ajoute les niveaux et l'histoire d'un fichier de partage ; rien n'est écrit dans le jeu.</summary>
+    public ShareReport ImportShare(string file)
+    {
+        var report = ShareFile.ImportLevels(State, LevelLibrary, file, LoadBase());
+        SaveState(); return report;
+    }
+
     /// <summary>Enregistre un personnage déjà préparé (images dans <see cref="CharacterDir"/>) et le met dans le jeu.</summary>
     public void AddCharacter(Sor4.Core.Characters.NewCharacter c, string? replaces = null)
     {

@@ -300,6 +300,13 @@ Il faut une IA d'images réglée dans **Réglages ➜ 🤖** : l'IA locale (mod�
 
 **Mettre à jour les personnages en un clic** (1.1.0) : quand un personnage a été dessiné par une version plus ancienne, un bandeau « ✨ » apparaît au-dessus de la liste. Cliquez sur « 🔄 Mettre à jour mes personnages » : comptez une à deux minutes par personnage. Têtes, couleurs et réglages restent les mêmes, et la photo n'est pas nécessaire. Le jeu doit être fermé.
 
+**Partager avec un autre PC** (1.3.0) : « 📤 Partager » crée un seul fichier `.sor4partage`. Le bouton se trouve sur chaque personnage créé d'après une photo, dans l'éditeur d'un niveau déjà enregistré, dans la liste des arènes de Survie et dans « 📚 Mes histoires » (les niveaux créés de l'histoire partent avec elle). Sur l'autre PC, « 📥 Ouvrir un partage » ou un glisser-déposer sur la fenêtre l'ajoute, sans rien remplacer.
+
+- La photo n'est pas dans le fichier, mais le visage dessiné reste reconnaissable : demandez l'accord de la personne.
+- Un personnage reçu est repeint à partir du jeu installé : comptez quelques minutes. S'il y a déjà quatre personnages en plus dans le jeu, il est gardé de côté.
+- Les cartes voyagent en JPEG de haute qualité pour alléger le fichier.
+- Une carte faite de décors du jeu ne peut pas être partagée. Pour une image choisie avant la 1.3.0, le logiciel demande d'où elle vient.
+
 **Contrôle avant l'enregistrement** (1.2.0) : si une image d'un personnage créé depuis une photo paraît anormale (trou, morceau détaché, tache), le logiciel la montre avec le défaut entouré. « Enregistrer quand même » garde le personnage, « Ne pas enregistrer » laisse tout comme avant. Le contrôle peut se tromper ; les taches ne sont cherchées que sur le corps d'Axel.
 
 **Voir un personnage en mouvement** (1.1.0) : cliquez sur « 🎬 Voir en mouvement », dans la liste ou avant d'enregistrer un nouveau personnage. Choisissez un mouvement à droite ; « ⏸️ Pause », « ◀️ » et « ▶️ » servent à regarder image par image, « 🐢 Au ralenti » à ralentir.

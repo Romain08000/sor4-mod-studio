@@ -90,7 +90,7 @@ public sealed partial class LevelsPage
         {
             var img = MapImage.FitHeight(ReadImage(file));
             _pickedImage = img;
-            spec.Source = NewMapSpec.SourceImage;
+            spec.Source = NewMapSpec.SourceImage; spec.GameArt = false;
             spec.Prompt = b.Scene;
             spec.WidthPx = img.Width; spec.HeightPx = img.Height;
             spec.FloorBottomPx = 30; spec.FloorTopPx = 420;   // même ligne du sol que les cartes IA
@@ -144,7 +144,7 @@ public sealed partial class LevelsPage
                 {
                     var img = MapImage.FitHeight(ReadImage(wish.Value));
                     _pickedImage = img;
-                    spec.Source = NewMapSpec.SourceImage; spec.WidthPx = img.Width; spec.HeightPx = img.Height;
+                    spec.Source = NewMapSpec.SourceImage; spec.GameArt = false; spec.WidthPx = img.Width; spec.HeightPx = img.Height;
                     if (scene.Length > 0) spec.Prompt = scene;
                 }
                 catch (Exception ex) { MainWindow.ShowWarning("Image illisible 😕\n\n" + ex.Message); mapOk = false; }

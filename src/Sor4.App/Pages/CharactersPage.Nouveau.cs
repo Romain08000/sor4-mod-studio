@@ -133,6 +133,7 @@ public sealed partial class CharactersPage
                 })));
             var look = Ui.Row(Ui.Button("🎬 Voir en mouvement", (_, _) => PreviewCreated(it)));
             if (PhotoSave.Exists(studio.CharacterDir(it.Id))) look.Children.Add(Ui.Button("🎨 Modifier les couleurs", async (_, _) => await EditColorsAsync(it)));
+            if (Sor4.Core.ShareFile.CanShare(studio.CharacterDir(it.Id))) look.Children.Add(ShareBox.For(it));
             text.Children.Add(look);
             var weapons = new CheckBox { Content = "🗡️ Peut ramasser les armes", IsChecked = it.CanPickupWeapons, Margin = new Thickness(0, 4, 0, 0), Foreground = Brushes.White };
             var holds = new CheckBox { Content = HoldText, IsChecked = it.HoldsWeapons, IsEnabled = it.CanPickupWeapons, Margin = new Thickness(0, 4, 0, 0), Foreground = Brushes.White };
@@ -152,7 +153,7 @@ public sealed partial class CharactersPage
             row.Children.Add(text);
             panel.Children.Add(row);
         }
-        return Ui.Stack(RenewBanner(), panel);
+        return Ui.Stack(RenewBanner(), panel, Ui.Row(ShareBox.OpenButton()));
     }
 
     private static BitmapSource? Picture(string file)

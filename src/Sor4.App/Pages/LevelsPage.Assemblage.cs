@@ -104,7 +104,7 @@ public sealed partial class LevelsPage
             }), "🧱");
             if (!ok || made == null) return;
             _pickedImage = _assembledImage = made;
-            spec.Source = NewMapSpec.SourceImage;
+            spec.Source = NewMapSpec.SourceImage; spec.GameArt = true;
             spec.Prompt = string.Join(", ", chosen.Select(c => c.Label.Split(" · ")[0]).Distinct());
             spec.WidthPx = made.Width; spec.HeightPx = made.Height;
             spec.FloorBottomPx = GameDecors.TargetFloorBottom; spec.FloorTopPx = GameDecors.TargetFloorTop;

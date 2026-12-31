@@ -20,10 +20,10 @@ public static class MapPool
             var s = lv.Map;
             if (s == null || s.Source == NewMapSpec.SourceDrawn || s.Arena != null) continue;
             if (!File.Exists(Path.Combine(lib.FolderOf(lv), LevelLibrary.ImageFile))) continue;
-            list.Add(new MapChoice(LevelKey + lv.Id, lv.Name, s.Prompt ?? lv.Name, s.WidthPx, s.FloorBottomPx, s.FloorTopPx));
+            list.Add(new MapChoice(LevelKey + lv.Id, lv.Name, s.Prompt ?? lv.Name, s.WidthPx, s.FloorBottomPx, s.FloorTopPx) { GameArt = s.Source == NewMapSpec.SourceAi ? false : s.GameArt });
         }
         foreach (var b in LevelsPage.Standard())
-            list.Add(new MapChoice(StandardKey + b.Id, b.Label, b.Scene, b.Width) { Lights = b.Lights });
+            list.Add(new MapChoice(StandardKey + b.Id, b.Label, b.Scene, b.Width) { Lights = b.Lights, GameArt = false });
         return list;
     }
 

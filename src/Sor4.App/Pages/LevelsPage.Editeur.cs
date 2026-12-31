@@ -95,7 +95,13 @@ public sealed partial class LevelsPage
             Ui.Button("💾 Enregistrer", async (_, _) => await SaveAsync(false), big: true),
             Ui.Button("▶ Enregistrer et jouer", async (_, _) => await SaveAsync(true), big: true),
             Ui.Button("✖ Fermer sans enregistrer", (_, _) => { if (!MayLeaveEdit()) return; _edit = null; FillList(); ShowNothing(); })));
-        if (!_isNew) panel.Children.Add(Ui.Row(Ui.Button("🗑️ Supprimer ce niveau", async (_, _) => await DeleteAsync())));
+        if (!_isNew)
+        {
+            var last = Ui.Row(Ui.Button("🗑️ Supprimer ce niveau", async (_, _) => await DeleteAsync()));
+            // C'est la version enregistrée qui part, pas les changements en cours.
+            if (Services.Studio!.State.Levels.FirstOrDefault(l => l.Id == _edit!.Id) is { } saved) { var share = ShareBox.For(saved); share.ToolTip = "Partage la dernière version enregistrée de ce niveau."; last.Children.Add(share); }
+            panel.Children.Add(last);
+        }
         panel.Children.Add(Ui.Muted("🧪 À l'essai : les cartes neuves sont encore peu testées en jeu. Si quelque chose cloche, une courte vidéo du début et d'une étape aide beaucoup à corriger."));
         _editor.Children.Add(Ui.Card(panel, Ui.Res("Violet")));
     }
@@ -141,7 +147,7 @@ public sealed partial class LevelsPage
             {
                 var img = MapImage.FitHeight(ReadImage(dlg.FileName));
                 _pickedImage = img;
-                spec.Source = NewMapSpec.SourceImage;
+                spec.Source = NewMapSpec.SourceImage; spec.GameArt = false;
                 spec.WidthPx = img.Width; spec.HeightPx = img.Height;
                 DrawEditor();
             }
@@ -262,7 +268,7 @@ public sealed partial class LevelsPage
                 if (!ReferenceEquals(edited, img))
                 {
                     _pickedImage = edited;
-                    if (spec.Source == NewMapSpec.SourceDrawn) spec.Source = NewMapSpec.SourceImage;   // sinon le logiciel la redessinerait
+                    if (spec.Source == NewMapSpec.SourceDrawn) { spec.Source = NewMapSpec.SourceImage; spec.GameArt = false; }   // sinon le logiciel la redessinerait
                 }
                 DrawEditor(); MainWindow.Instance.SetStatus("Placement repris de l'éditeur visuel ✅ (pensez à enregistrer le niveau)"); }
         });

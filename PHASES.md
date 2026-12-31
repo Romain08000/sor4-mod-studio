@@ -42,7 +42,8 @@ Le clonage de personnage (phase 5) permettra à deux joueurs qui prennent le mê
 - Carrure du cou et place de la tête sur le corps d'Axel (1.0.3) : cou large de la nuque au col, tête plus en arrière, à la hauteur et à l'inclinaison de celle d'Axel, mâchoire soulignée.
 - Taille réelle dans l'éditeur visuel, mise à jour des personnages en un clic, aperçu animé (1.1.0) : faits, essayés dans le logiciel sur une copie du jeu. Reste à voir en jeu : la place exacte d'une boule et d'une flamme par rapport à l'éditeur.
 - Contrôle automatique des personnages (1.2.0) : fait, 14 images abîmées exprès sur 14 signalées, aucune alerte sur un personnage sain. Limite : une tête posée trop haut ou trop bas, mais qui touche le corps, n'est pas signalée.
-- Suite prévue, dans l'ordre : partage d'un personnage, d'un niveau ou d'une histoire dans un seul fichier, sans la photo ; import d'une arène complète ; 11 cartes restantes de l'histoire ; essais en jeu ; « Reprendre ? » affiché dans le jeu.
+- Partage dans un seul fichier, sans la photo, et import d'une arène complète (1.3.0) : fait.
+- Suite prévue, dans l'ordre : 11 cartes restantes de l'histoire ; essais en jeu ; « Reprendre ? » affiché dans le jeu.
 - Taches couleur peau sur le tee-shirt, la chemise nouée et les chaussures du corps d'Axel (1.0.4) : corrigées, contrôlées sur les 234 images. Le cou et la tête de la 1.0.3 ont été vus en jeu, à l'Entraînement.
 - Cou des personnages créés sur le corps d'Axel (1.0.2) : cou prolongé jusqu'au torse, col et veste refermés.
 - Netteté des images (0.2.8) : taille 2048x880, agrandissement Lanczos, finition haute définition par morceaux avec l'IA locale (arène : 8 morceaux).

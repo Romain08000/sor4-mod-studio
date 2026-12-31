@@ -9,6 +9,8 @@ public sealed record MapChoice(string Key, string Label, string Scene, int Width
 {
     /// <summary>Flammes déjà dessinées dans l'image (décors prêts à l'emploi).</summary>
     public IReadOnlyList<MapLight> Lights { get; init; } = Array.Empty<MapLight>();
+    /// <summary>Voir <see cref="NewMapSpec.GameArt"/>.</summary>
+    public bool? GameArt { get; init; }
 }
 
 /// <summary>Reprendre des cartes existantes : choix de la carte de chaque niveau et ajustement des étapes à sa largeur.</summary>
@@ -66,7 +68,7 @@ public static class ExistingMaps
     /// </summary>
     public static void FitTo(NewMapSpec spec, MapChoice map)
     {
-        spec.Source = NewMapSpec.SourceImage;
+        spec.Source = NewMapSpec.SourceImage; spec.GameArt = map.GameArt;
         spec.Prompt = map.Scene;
         spec.WidthPx = map.Width; spec.HeightPx = MapImage.StandardHeight;
         spec.FloorBottomPx = map.FloorBottomPx; spec.FloorTopPx = map.FloorTopPx;

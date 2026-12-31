@@ -233,6 +233,7 @@ public sealed partial class CharactersPage
         while (_newFrom == null) await Task.Delay(200);
         var studio = Services.Studio!;
         if (action == "controle") { ShotDamaged(); return; }
+        if (action == "partage") { await ShareBox.ShotAsync(studio); return; }
         if (action == "maj")
         {
             var before = studio.State.Characters.Select(c => (c.Id, c.Name)).ToList(); var game = studio.State.Settings.Characters.Select(c => c.Name).ToList();

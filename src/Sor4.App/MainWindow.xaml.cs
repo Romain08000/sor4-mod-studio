@@ -288,10 +288,11 @@ public partial class MainWindow : Window
     private async void OnDrop(object sender, DragEventArgs e)
     {
         if (e.Data.GetData(DataFormats.FileDrop) is not string[] files) return;
+        if (files.FirstOrDefault(f => f.EndsWith(Sor4.Core.ShareFile.Extension, StringComparison.OrdinalIgnoreCase)) is { } shared) { await ShareBox.OpenAsync(shared); return; }
         var archives = files.Where(ModLibrary.IsSupportedArchive).ToList();
         if (archives.Count == 0)
         {
-            ShowWarning("Déposez une archive de mod (.zip, .7z ou .rar).");
+            ShowWarning("Déposez une archive de mod (.zip, .7z ou .rar) ou un partage (.sor4partage).");
             return;
         }
         if (Services.Studio == null) { ShowWarning("Choisissez d'abord le dossier du jeu dans l'Accueil, puis déposez à nouveau le mod."); return; }

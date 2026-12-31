@@ -157,7 +157,7 @@ public sealed partial class LevelsPage
                     var spec = new NewMapSpec();
                     int n = Math.Clamp(ExistingMaps.MaxStops(img.Width), 2, 6);
                     for (int i = 0; i < n; i++) spec.Stops.Add(new MapStop());
-                    ExistingMaps.FitTo(spec, new MapChoice("", name, name, img.Width, spec.FloorBottomPx, spec.FloorTopPx));
+                    ExistingMaps.FitTo(spec, new MapChoice("", name, name, img.Width, spec.FloorBottomPx, spec.FloorTopPx) { GameArt = false });
                     StoryGenerator.RandomizeLevel(spec, _kinds, rnd);
                     if (analyze)
                     {

@@ -148,6 +148,11 @@ public sealed class NewMapSpec
     /// <summary>Origine de l'image : « dessinee » (par le logiciel) ou « image » (celle de l'utilisateur).</summary>
     public string Source { get; set; } = SourceDrawn;
     public const string SourceDrawn = "dessinee", SourceImage = "image", SourceAi = "ia";
+    /// <summary>
+    /// L'image vient-elle des décors du jeu (« 🧱 Assembler des décors du jeu ») ? Elle ne peut alors pas être partagée.
+    /// Null : inconnu (image choisie avant la 1.3.0, ou posée à la main dans le dossier).
+    /// </summary>
+    public bool? GameArt { get; set; }
     /// <summary>Taille de l'image de fond, en pixels (100 pixels = 1 unité du jeu).</summary>
     public int WidthPx { get; set; } = 6000;
     public int HeightPx { get; set; } = 1400;
@@ -188,7 +193,7 @@ public sealed class NewMapSpec
     {
         Arena = Arena, GameHazards = GameHazards,
         Seed = Seed, Prompt = Prompt, Place = Place, SectionPx = SectionPx, FinalBoss = FinalBoss, Ambience = Ambience, Lights = Lights.Select(l => l.Clone()).ToList(), AutoLights = AutoLights,
-        Source = Source, WidthPx = WidthPx, HeightPx = HeightPx, FloorBottomPx = FloorBottomPx, FloorTopPx = FloorTopPx,
+        Source = Source, GameArt = GameArt, WidthPx = WidthPx, HeightPx = HeightPx, FloorBottomPx = FloorBottomPx, FloorTopPx = FloorTopPx,
         Stops = Stops.Select(s => s.Clone()).ToList(),
     };
 }

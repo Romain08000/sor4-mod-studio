@@ -5,6 +5,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [1.3.0] - 2026-12-31
+
+### Ajouté
+- 📤 **Partage** : un personnage créé d'après une photo, un niveau, une arène de Survie ou une histoire (avec ses niveaux) tient dans un seul fichier `.sor4partage`. Sur l'autre PC : « 📥 Ouvrir un partage », ou déposer le fichier sur la fenêtre. Rien d'existant n'est remplacé : un nom déjà pris reçoit un numéro.
+- 🗺️ **Import d'une arène complète** : image, lieu et réglages arrivent ensemble par le partage.
+- La photo n'est jamais dans le fichier. Le visage dessiné, lui, reste reconnaissable : le logiciel le rappelle avant de partager.
+- Aucune image du jeu n'est partagée : un personnage est repeint sur le PC qui le reçoit, et une carte faite avec « 🧱 Assembler des décors du jeu » est refusée.
+
 ## [1.2.0] - 2026-12-31
 
 ### Ajouté

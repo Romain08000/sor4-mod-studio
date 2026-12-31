@@ -104,7 +104,7 @@ public sealed class StoriesPage : UserControl, IRefreshable
             t.VerticalAlignment = VerticalAlignment.Center; t.Width = 380;
             var b = Ui.Button("✏️ Modifier", (_, _) => StartEdit(st.Clone(), st.Name));
             AutomationProperties.SetName(b, "Modifier " + st.Name);
-            list.Children.Add(Ui.Row(t, b));
+            list.Children.Add(Ui.Row(t, b, ShareBox.For(st)));
         }
         _root.Children.Add(Ui.Card(Ui.Stack(
             Ui.Sub("📚 Mes histoires"),
@@ -116,7 +116,7 @@ public sealed class StoriesPage : UserControl, IRefreshable
                 {
                     Name = NewName("Nouvelle histoire"),
                     Chapters = new() { new() { (_levels.FirstOrDefault(l => l.EndsChapter) ?? _levels[0]).Path } },
-                }, null)))), Ui.Res("Orange")));
+                }, null)), ShareBox.OpenButton())), Ui.Res("Orange")));
 
         // 3) Histoire créée automatiquement
         _root.Children.Add(GeneratorCard(studio));
