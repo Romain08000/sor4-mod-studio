@@ -132,14 +132,14 @@ public sealed partial class VisualLevelEditor
 
     private static string PropObject(MapProps.PropKind k) => k.Key == "rocher" ? MapProps.Liana : k.Object;
 
-    private string? KeyToAdd() => PropToAdd() is { } p && MapProps.Find(p) is { } kind ? PropObject(kind) : LightToAdd() is { } l ? FlameKey + l.Kind : null;
+    private string? KeyToAdd() => PropToAdd() is { } p && MapProps.Find(p) is { } kind ? PropObject(kind) : LightToAdd() is { } l ? FlameKey + l.Kind : ItemKeyToAdd();
 
     /// <summary>Élément à ajouter, montré sous la souris à l'endroit exact où il sera posé.</summary>
     private void ShowGhost(Point p)
     {
         if (_retouch || KeyToAdd() is not { } key || Look(key) is not { } l) { HideGhost(); return; }
         double cx = p.X, cy = p.Y;
-        if (PropToAdd() != null)
+        if (LightToAdd() == null)
         {
             double gx = ToGameX(p.X);
             var st = _s.Stops.FirstOrDefault(s => { var (zx, zw) = NewMapBuilder.Zone(_s, s); return gx >= zx && gx <= zx + zw; });

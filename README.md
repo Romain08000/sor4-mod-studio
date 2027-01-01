@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Plateforme Windows" src="https://img.shields.io/badge/plateforme-Windows%2010%2F11-0078D6?style=for-the-badge&logo=windows&logoColor=white">
   <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8-512BD4?style=for-the-badge&logo=dotnet&logoColor=white">
-  <img alt="Version 1.5.0" src="https://img.shields.io/badge/version-1.5.0-FF8A1F?style=for-the-badge">
+  <img alt="Version 1.6.0" src="https://img.shields.io/badge/version-1.6.0-FF8A1F?style=for-the-badge">
   <img alt="Statut : stable" src="https://img.shields.io/badge/statut-stable-2EA44F?style=for-the-badge">
   <img alt="Licence : à définir" src="https://img.shields.io/badge/licence-%C3%A0%20d%C3%A9finir-lightgrey?style=for-the-badge">
   <img alt="Solo uniquement" src="https://img.shields.io/badge/mode-solo%20uniquement-FF3D3D?style=for-the-badge">
@@ -63,7 +63,7 @@
 | 🧳 | **Configuration** | Export de vos réglages, joueurs, histoires et niveaux dans un seul fichier, et restauration sur ce PC ou un autre (sans les clés de l'IA). |
 | 🏟️ | **Survie** | Des survies personnalisées qui remplacent le contenu du mode Survie : force des vagues, montée en puissance, étoiles, soin, armes. |
 | 🗺️ | **Arènes de Survie** | Des cartes neuves ajoutées aux lieux de la Survie (peintes par l'IA dans le thème du lieu, vos images ou cartes importées en une fois, ou un décor du jeu), avec les pièges du lieu (boules, rochers, lasers, lance-flammes…), lave et objets au sol. Les vagues, bonus et portail restent ceux du jeu ; 8 arènes au plus par lieu. Ou tout au hasard : 🎲 une arène, ou 🎲 une par lieu d'un coup. |
-| 🖱️ | **Éditeur visuel** | La carte en grand : étapes, sol, objets, pièges, flammes, boules et rochers se placent à la souris, à leur taille réelle, dans les niveaux comme dans les arènes de Survie. |
+| 🗺️ | **Éditeur de carte** | Une page dédiée à toutes vos cartes. Objets, armes, pièges, éléments du jeu, flammes et événements s'ajoutent, se déplacent, se règlent un par un (type, contenu, position exacte) et se retirent à la souris, à leur taille réelle, dans les niveaux comme dans les arènes de Survie. |
 | 🪄 | **Retouche par une phrase** | Encadrez un défaut, écrivez ce qu'il faut corriger ou ajouter, comparez l'avant et l'après, puis acceptez ou refusez. |
 | 🤖 | **IA (facultatif)** | IA locale (FLUX.3 klein, FLUX.2 klein 9B ou 4B, conseillé selon votre carte graphique et chargé automatiquement dans Unsloth Studio ; niveaux peints par tronçons variés, raccords repeints, case « Qualité haute » avec temps estimé), OpenAI pour dessiner les décors ; 🆓 Groq ou Gemini (gratuits), Claude, OpenAI ou IA locale pour imaginer les niveaux. 🆓 Cloudflare Workers AI (gratuit, limite par jour) peut prendre les demandes longues, courtes ou toutes, pour les images comme pour les textes. Clés chiffrées sur le PC. |
 | 📝 | **Demande envoyée à l'IA** | Visible (grisée) et modifiable : demande de conception d'une histoire, style des images. Un clic pour revenir à la demande automatique. |

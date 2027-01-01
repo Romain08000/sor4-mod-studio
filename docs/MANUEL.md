@@ -8,7 +8,7 @@
 Le menu de gauche est rangé en quatre groupes :
 - **DÉMARRER** : 🏠 Accueil (état du jeu, ▶ JOUER), 🚀 Configuration initiale (à faire une fois), 🧙 Assistant (créer en quelques questions) ;
 - **JOUER** : 🧩 Mods, 👥 Joueurs (et bots), 🎨 Personnages ;
-- **CRÉER** : 🛠️ Niveaux, 📖 Histoires, 🏟️ Survie ;
+- **CRÉER** : 🛠️ Niveaux, 🗺️ Éditeur de carte, 📖 Histoires, 🏟️ Survie ;
 - **RÉGLER** : 🎛️ Réglages, ❓ Aide (ce manuel).
 
 Les pages longues sont découpées en **onglets** (en haut de la page) : on ne voit qu'une partie à la fois.
@@ -19,6 +19,7 @@ Les pages longues sont découpées en **onglets** (en haut de la page) : on ne v
 - **changer les couleurs d'un personnage** : section 10 ;
 - **créer un personnage en plus**, d'après une photo ou non : sections 10.1 et 10.2 ;
 - **créer un niveau ou une histoire** : sections 3, 11 et 12 ;
+- **placer précisément les objets d'une carte** : section 11.2 ;
 - **personnaliser la Survie** : section 13 ;
 - **choisir qui ramasse les armes, la vie, la force des ennemis** : section 14 ;
 - **tout remettre comme avant** : section 6.
@@ -345,7 +346,7 @@ Un niveau se joue sur une **carte entièrement neuve** : rien n'est repris des n
      - **Flammes** : choisissez-en une dans la liste du haut, puis cliquez sur la carte. **Clic droit** pour la retirer.
      - **À droite** : nombre d'objets et de pièges de l'étape choisie, **🎯 Objets à leur place automatique**, copier ou supprimer l'étape.
      - Molette pour défiler, zoom en haut, **Ctrl+Z** pour annuler. **✅ Valider** reporte tout dans le niveau ; pensez ensuite à **💾 Enregistrer**.
-     - Les ennemis, le rythme et le choix des événements se règlent toujours dans la carte « Étapes ». La grille, la porte et les lance-flammes se déplacent ici, à la souris.
+     - Les ennemis et leur rythme se règlent dans la carte « Étapes ». Tout le reste se règle ici, élément par élément : voir la section 11.2.
      - **🪄 Retoucher l'image** : pour corriger un défaut de l'image ou y ajouter un décor, avec l'IA locale ou Cloudflare.
        1. **Encadrez** l'endroit à la souris, ou cliquez sur un raccord 🧵 (cartes peintes par l'IA).
        2. **Écrivez** votre demande : « un personnage est présent », « le raccord entre l'image 2 et l'image 3 est trop voyant », « ajoute un distributeur de boissons contre le mur », « remplace la porte rouge par une porte bleue ».
@@ -434,6 +435,25 @@ Les nouveaux niveaux, y compris ceux d'une histoire générée 🪄, vont dans c
 Les niveaux créés avec la version 0.1.22 (copies de cartes du jeu) restent jouables et peuvent être supprimés, mais plus modifiés : choisissez-les dans la liste, puis **▶ Jouer** ou **🗑️ Supprimer**.
 
 Essais en jeu (0.1.57, chantier) : la carte neuve se charge et se joue, la caméra suit, les flammes brûlent sur leurs supports dessinés. La poussière dans l'air reste très discrète (comme dans le jeu d'origine) et n'a pas été repérée sur les captures.
+
+### 11.2 🗺️ L'éditeur de carte (1.6.0)
+La page **🗺️ Éditeur de carte** montre tous vos niveaux et toutes vos arènes. **✏️ Ouvrir** affiche la carte en grand, **▶️ Essayer** la met dans le jeu.
+
+![La page Éditeur de carte](images/capture-editeur-carte.png)
+
+1. **Ajouter** : choisissez dans la liste un objet à casser, un objet à ramasser, un piège, un événement, un élément du jeu ou une flamme, puis cliquez sur la carte. Sauf pour les flammes, cliquez dans une zone de combat ⚔️.
+2. **Régler** : cliquez sur un élément ; ses réglages s'affichent à droite. Une caisse a son type et son contenu, un objet au sol peut être remplacé, un piège ou un événement peut changer de sorte.
+3. **Déplacer** : faites glisser l'élément, ou tapez sa position exacte en pixels, puis Entrée.
+4. **Retirer** : clic droit, touche **Suppr** ou **🗑️ Retirer**. **Ctrl+Z** annule.
+5. **💾 Enregistrer**.
+
+![Un objet choisi et ses réglages](images/capture-editeur-reglage.png)
+
+- Une zone de combat n'a qu'une sorte de piège et qu'un événement. Un ajout impossible est refusé, avec la raison.
+- Dans une arène, seuls les éléments que la Survie sait afficher sont proposés.
+- Les zones de combat déplacées à la main gardent leur place. Dans 🛠️ Niveaux, ajouter une étape les répartit de nouveau régulièrement.
+- Changer le contenu ou le type d'objet pour toute l'étape, dans 🛠️ Niveaux, remplace les choix faits objet par objet.
+- Une carte déjà ouverte avec des changements dans 🛠️ Niveaux, ou ouverte dans 🏟️ Survie, doit d'abord y être enregistrée ou fermée.
 
 ## 12. Les histoires 📖
 Lancé par **▶ JOUER**, le jeu gagne **deux entrées dans son menu principal**, sous **CHOIX DU NIVEAU** :

@@ -506,7 +506,7 @@ public sealed partial class LevelsPage
             crateKind.Items.Add(new ComboBoxItem { Content = MapPlaces.Of(spec) is { } pl ? "✨ Selon le lieu (" + pl.Label + ")" : "✨ Selon le lieu", Tag = "" });
             foreach (var k in NewMapBuilder.CrateKinds) crateKind.Items.Add(new ComboBoxItem { Content = k.Label, Tag = k.Path });
             crateKind.SelectedItem = crateKind.Items.Cast<ComboBoxItem>().FirstOrDefault(x => stop.CrateChosen && (string)x.Tag == stop.CrateKind) ?? crateKind.Items[0];
-            crateKind.SelectionChanged += (_, _) => { if ((crateKind.SelectedItem as ComboBoxItem)?.Tag is string k) { stop.CrateChosen = k.Length > 0; if (k.Length > 0) stop.CrateKind = k; UpdStop(); DrawPreview(); } };
+            crateKind.SelectionChanged += (_, _) => { if ((crateKind.SelectedItem as ComboBoxItem)?.Tag is string k) { MapItems.FollowStop(stop, kinds: true); stop.CrateChosen = k.Length > 0; if (k.Length > 0) stop.CrateKind = k; UpdStop(); DrawPreview(); } };
             var loot = new ComboBox { Width = 170 };
             AutomationProperties.SetName(loot, $"Contenu des objets de l'étape {i + 1}");
             foreach (var l in Loots) loot.Items.Add(new ComboBoxItem { Content = l.Label, Tag = l.Value });
@@ -516,11 +516,11 @@ public sealed partial class LevelsPage
             foreach (var it in NewMapBuilder.LootItems) item.Items.Add(new ComboBoxItem { Content = it.Label, Tag = it.Path });
             item.SelectedItem = item.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string)x.Tag == stop.LootItem) ?? item.Items[0];
             item.Visibility = stop.Loot == CrateLoot.Specific ? Visibility.Visible : Visibility.Collapsed;
-            item.SelectionChanged += (_, _) => { if ((item.SelectedItem as ComboBoxItem)?.Tag is string it) { stop.LootItem = it; DrawPreview(); } };
+            item.SelectionChanged += (_, _) => { if ((item.SelectedItem as ComboBoxItem)?.Tag is string it) { MapItems.FollowStop(stop, contents: true); stop.LootItem = it; DrawPreview(); } };
             loot.SelectionChanged += (_, _) =>
             {
                 if ((loot.SelectedItem as ComboBoxItem)?.Tag is not CrateLoot l) return;
-                stop.Loot = l;
+                MapItems.FollowStop(stop, contents: true); stop.Loot = l;
                 item.Visibility = l == CrateLoot.Specific ? Visibility.Visible : Visibility.Collapsed;
                 if (l == CrateLoot.Specific && (item.SelectedItem as ComboBoxItem)?.Tag is string it) stop.LootItem = it;
                 UpdStop(); DrawPreview();
@@ -538,11 +538,11 @@ public sealed partial class LevelsPage
             foreach (var it in NewMapBuilder.LootItems) gItem.Items.Add(new ComboBoxItem { Content = it.Label, Tag = it.Path });
             gItem.SelectedItem = gItem.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string)x.Tag == stop.GroundItem) ?? gItem.Items[0];
             gItem.Visibility = stop.GroundLoot == CrateLoot.Specific ? Visibility.Visible : Visibility.Collapsed;
-            gItem.SelectionChanged += (_, _) => { if ((gItem.SelectedItem as ComboBoxItem)?.Tag is string it) { stop.GroundItem = it; DrawPreview(); } };
+            gItem.SelectionChanged += (_, _) => { if ((gItem.SelectedItem as ComboBoxItem)?.Tag is string it) { MapItems.FollowStop(stop, ground: true); stop.GroundItem = it; DrawPreview(); } };
             gLoot.SelectionChanged += (_, _) =>
             {
                 if ((gLoot.SelectedItem as ComboBoxItem)?.Tag is not CrateLoot l) return;
-                stop.GroundLoot = l;
+                MapItems.FollowStop(stop, ground: true); stop.GroundLoot = l;
                 gItem.Visibility = l == CrateLoot.Specific ? Visibility.Visible : Visibility.Collapsed;
                 if (l == CrateLoot.Specific && (gItem.SelectedItem as ComboBoxItem)?.Tag is string it) stop.GroundItem = it;
                 DrawPreview();
@@ -587,10 +587,10 @@ public sealed partial class LevelsPage
         return card;
     }
 
-    /// <summary>Après un ajout ou un retrait d'étape : la carte dessinée s'allonge ou raccourcit, les étapes restent régulièrement réparties.</summary>
+    /// <summary>Après un ajout ou un retrait d'étape : la carte dessinée s'allonge ou raccourcit, les étapes sont réparties régulièrement. Sur une image, des zones placées à la main restent en place si elles tiennent encore.</summary>
     private void Resize(NewMapSpec spec)
     {
-        if (spec.Source == NewMapSpec.SourceDrawn) spec.WidthPx = NewMapBuilder.WidthFor(spec.Stops.Count);
-        NewMapBuilder.Spread(spec);
+        if (spec.Source == NewMapSpec.SourceDrawn) { spec.WidthPx = NewMapBuilder.WidthFor(spec.Stops.Count); NewMapBuilder.Spread(spec); }
+        else NewMapBuilder.Arrange(spec);
     }
 }

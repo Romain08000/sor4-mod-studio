@@ -31,6 +31,7 @@ public partial class MainWindow : Window
             ["personnages"] = () => new CharactersPage(),
             ["histoires"] = () => new StoriesPage(),
             ["niveaux"] = () => new LevelsPage(),
+            ["editeur"] = () => new MapEditorPage(),
             ["survie"] = () => new SurvivalPage(),
             ["reglages"] = () => new SettingsPage(),
             ["aide"] = () => new HelpPage(),
@@ -211,7 +212,7 @@ public partial class MainWindow : Window
     {
         var radio = tag switch
         {
-            "demarrage" => NavDemarrage, "assistant" => NavAssistant, "mods" => NavMods, "joueurs" => NavJoueurs, "personnages" => NavPersos, "histoires" => NavHistoires, "niveaux" => NavNiveaux, "survie" => NavSurvie, "reglages" => NavReglages, "aide" => NavAide, _ => NavAccueil,
+            "demarrage" => NavDemarrage, "assistant" => NavAssistant, "mods" => NavMods, "joueurs" => NavJoueurs, "personnages" => NavPersos, "histoires" => NavHistoires, "niveaux" => NavNiveaux, "editeur" => NavEditeur, "survie" => NavSurvie, "reglages" => NavReglages, "aide" => NavAide, _ => NavAccueil,
         };
         // Cocher l'entrée du menu rappelle Navigate : on s'arrête là, sinon la page serait construite deux fois.
         if (radio.IsChecked != true) { radio.IsChecked = true; return; }
@@ -223,6 +224,10 @@ public partial class MainWindow : Window
         page.Opacity = 0;
         page.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
     }
+
+    /// <summary>La carte n'est ouverte avec des changements ni dans « Niveaux » ni dans « Survie ».</summary>
+    internal bool ReleaseMap(string id) =>
+        (!_pages.TryGetValue("niveaux", out var n) || n is not LevelsPage l || l.Release(id)) && (!_pages.TryGetValue("survie", out var s) || s is not SurvivalPage a || a.Release(id));
 
     public void SetStatus(string text) => StatusText.Text = text;
 

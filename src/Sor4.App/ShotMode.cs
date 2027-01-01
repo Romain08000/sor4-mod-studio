@@ -62,7 +62,7 @@ public partial class MainWindow
         System.Windows.Documents.TextElement.SetFontSize(host, FontSize);
         void Layout() { host.Measure(new Size(1224, 781)); host.Arrange(new Rect(0, 0, 1224, 781)); host.UpdateLayout(); }
         string steps = Environment.GetEnvironmentVariable("SOR4MS_SHOTSTEPS") is { Length: > 0 } s ? s
-            : "accueil;demarrage;assistant;mods;joueurs;personnages;niveaux;histoires;survie;reglages;aide";
+            : "accueil;demarrage;assistant;mods;joueurs;personnages;niveaux;editeur;histoires;survie;reglages;aide";
         var clipped = new List<string>();
         foreach (var raw in steps.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {

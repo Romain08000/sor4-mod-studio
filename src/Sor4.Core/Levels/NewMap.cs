@@ -45,7 +45,11 @@ public sealed class MapSpot
 {
     public double X { get; set; } = 0.5;
     public double Depth { get; set; } = 0.5;
-    public MapSpot Clone() => new() { X = X, Depth = Depth };
+    /// <summary>Objet cassable choisi pour cette place seule (1.6.0) ; null = celui de l'étape ou du lieu.</summary>
+    public string? Kind { get; set; }
+    /// <summary>Contenu de l'objet cassable, ou objet posé au sol, choisi pour cette place seule (1.6.0) ; null = tirage de l'étape, vide = rien.</summary>
+    public string? Item { get; set; }
+    public MapSpot Clone() => new() { X = X, Depth = Depth, Kind = Kind, Item = Item };
 
     /// <summary>Marges gardées : un objet collé au bord de la zone ou du sol est difficile à atteindre en jeu.</summary>
     public const double MinX = 0.04, MaxX = 0.96, MinDepth = 0.06, MaxDepth = 0.94;
@@ -161,6 +165,11 @@ public sealed class NewMapSpec
     public int FloorTopPx { get; set; } = 420;
     public List<MapStop> Stops { get; set; } = new();
     /// <summary>
+    /// Zones de combat placées à la main dans l'éditeur visuel (1.6.0) : elles restent où elles sont, sans répartition
+    /// régulière ni étape de relais ajoutée.
+    /// </summary>
+    public bool StopsPlaced { get; set; }
+    /// <summary>
     /// Adversaire de fin (dans la dernière étape) : sa mort termine le niveau (« Stage clear »), sans étape de sortie.
     /// Vide : un boss du jeu présent dans la dernière étape joue ce rôle ; sinon le niveau se termine par le portail.
     /// </summary>
@@ -191,7 +200,7 @@ public sealed class NewMapSpec
 
     public NewMapSpec Clone() => new()
     {
-        Arena = Arena, GameHazards = GameHazards,
+        Arena = Arena, GameHazards = GameHazards, StopsPlaced = StopsPlaced,
         Seed = Seed, Prompt = Prompt, Place = Place, SectionPx = SectionPx, FinalBoss = FinalBoss, Ambience = Ambience, Lights = Lights.Select(l => l.Clone()).ToList(), AutoLights = AutoLights,
         Source = Source, GameArt = GameArt, WidthPx = WidthPx, HeightPx = HeightPx, FloorBottomPx = FloorBottomPx, FloorTopPx = FloorTopPx,
         Stops = Stops.Select(s => s.Clone()).ToList(),
@@ -360,6 +369,22 @@ public static partial class NewMapBuilder
     {
         int n = s.Stops.Count;
         for (int i = 0; i < n; i++) s.Stops[i].Position = n == 1 ? 0.5 : i / (double)(n - 1);
+        s.StopsPlaced = false;
+    }
+
+    /// <summary>
+    /// Avant d'enregistrer : les zones placées à la main restent où elles sont (rangées de gauche à droite) si elles tiennent
+    /// encore dans la carte ; sinon, comme pour une carte ordinaire, les étapes sont réparties régulièrement.
+    /// </summary>
+    public static void Arrange(NewMapSpec s)
+    {
+        if (s.StopsPlaced)
+        {
+            s.Stops = s.Stops.OrderBy(st => st.Position).ToList();
+            var xs = s.Stops.Select(st => StopX(s, st)).ToList();
+            if (xs.Zip(xs.Skip(1), (a, b) => b - a).All(d => d >= ArenaWidth + 2)) return;
+        }
+        Spread(s);
     }
 
     /// <summary>Au plus cette distance (unités du jeu, environ un écran) à marcher sans ennemis entre deux zones de combat.</summary>
@@ -384,6 +409,7 @@ public static partial class NewMapBuilder
     /// </summary>
     public static int Densify(NewMapSpec s)
     {
+        if (s.StopsPlaced) { s.Stops = s.Stops.OrderBy(st => st.Position).ToList(); return 0; }
         int k = s.Stops.Count, n = StopsNeeded(s);
         if (k == 0 || n <= k) { Spread(s); return 0; }
         var slots = new MapStop?[n];
@@ -542,6 +568,7 @@ public static partial class NewMapBuilder
             foreach (var e in st.Enemies.Where(e => e.Count > 0))
                 if (!characterExists(e.Character)) throw new InvalidDataException("Personnage inconnu : " + e.Character);
         }
+        MapItems.Check(s);
     }
 
     // ---------- Encodage ----------
@@ -982,7 +1009,9 @@ public static partial class NewMapBuilder
             double x = x0 + (n == 1 ? span / 2 : span * i / (n - 1));
             double y = i % 2 == 0 ? yHigh : yLow;
             (x, y) = MapSpot.Pick(stop.CrateSpots, i, s, stop, (x, y));
-            list.Add((x, y, MapPlaces.CrateFor(s, stop, i), loot.Count == 0 ? null : loot[i]));
+            var own = stop.CrateSpots != null && i < stop.CrateSpots.Count ? stop.CrateSpots[i] : null;
+            string? inside = own?.Item is { } it ? (it.Length == 0 ? null : it) : loot.Count == 0 ? null : loot[i];
+            list.Add((x, y, own?.Kind ?? MapPlaces.CrateFor(s, stop, i), inside));
         }
         return list;
     }

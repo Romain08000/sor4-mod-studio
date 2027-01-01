@@ -209,6 +209,7 @@ public static partial class NewMapBuilder
         if (s.FloorBottomPx < 0 || s.FloorTopPx - s.FloorBottomPx < 150 || s.FloorTopPx > s.HeightPx)
             throw new InvalidDataException("Le sol doit faire au moins 150 pixels de haut, à l'intérieur de l'image.");
         if (s.Stops.Count != 1) throw new InvalidDataException("Une arène a une seule zone de combat.");
+        MapItems.Check(s);
     }
 
     /// <summary>Arène d'origine qui sert de modèle au lieu (la première listée dans la Survie du jeu).</summary>

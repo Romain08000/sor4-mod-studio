@@ -26,7 +26,7 @@ public sealed partial class LevelsPage
         if (string.IsNullOrWhiteSpace(lv.Name)) { MainWindow.ShowWarning("Donnez un nom au niveau."); return; }
         if (studio.State.Levels.Any(l => l.Name == lv.Name && l.Id != lv.Id)) { MainWindow.ShowWarning($"Un niveau s'appelle déjà « {lv.Name} »."); return; }
         if (spec.Source is NewMapSpec.SourceImage or NewMapSpec.SourceAi && _pickedImage == null) { MainWindow.ShowWarning(spec.Source == NewMapSpec.SourceAi ? "Cliquez sur « ✨ Créer l'image » pour que l'IA crée la carte, ou prenez la carte dessinée par le logiciel." : "Choisissez l'image de la carte, ou prenez la carte dessinée par le logiciel."); return; }
-        NewMapBuilder.Spread(spec);
+        NewMapBuilder.Arrange(spec);
         var known = _kinds.Select(k => k.Path).Concat(LevelBuilder.Bosses.Select(b => b.Path)).ToHashSet();
         try { NewMapBuilder.Validate(spec, known.Contains); }
         catch (InvalidDataException ex) { MainWindow.ShowWarning(ex.Message); return; }
@@ -82,7 +82,10 @@ public sealed partial class LevelsPage
     }
 
     /// <summary>Met ce seul niveau dans le jeu, en chapitre 1 : quelques secondes, toujours au même endroit.</summary>
-    private async Task PlayAsync(string id)
+    private async Task PlayAsync(string id) { await PlayLevelAsync(id); Refresh(); }
+
+    /// <summary>Même chose, depuis une autre page.</summary>
+    internal static async Task PlayLevelAsync(string id)
     {
         var studio = Services.Studio!;
         var lv = studio.State.Levels.FirstOrDefault(l => l.Id == id);
@@ -96,7 +99,25 @@ public sealed partial class LevelsPage
             if (MainWindow.Confirm($"Niveau « {lv.Name} » prêt ✅\n\nDans le jeu : « HISTOIRE PERSO » (chapitre 1), ou « NIVEAUX PERSO » puis le chapitre 1.\n\nLancer le jeu maintenant ?"))
                 HomePage.Play();
         }
-        Refresh();
+    }
+
+    /// <summary>Après un enregistrement fait dans l'éditeur de carte : l'histoire jouée est remise à jour si elle contient ce niveau.</summary>
+    internal static async Task UpdatePlayedAsync(CustomLevel lv)
+    {
+        var studio = Services.Studio!; var active = studio.State.Settings.Story;
+        SyncMyStory(studio); studio.SaveState();
+        if (active == null || !active.Chapters.Any(c => c.Any(p => lv.StagePaths().Contains(p)))) return;
+        if (active.Name == TestStoryName) await StoriesPage.UseStoryAsync(TestStory(lv));
+        else if (active.Name == MyStoryName) MainWindow.Instance.SetStatus($"« {lv.Name} » enregistré 💾 — pour le mettre dans le jeu : page Niveaux, « 🎮 Mettre dans le jeu ».");
+        else await StoriesPage.UseStoryAsync(studio.State.Stories.FirstOrDefault(s => s.Name == active.Name));
+    }
+
+    /// <summary>Le niveau peut-il être ouvert dans l'éditeur de carte ? Non s'il a ici des changements non enregistrés ; sinon il est refermé.</summary>
+    internal bool Release(string id)
+    {
+        if (_edit?.Id != id) return true;
+        if (EditIsDirty()) return false;
+        _edit = null; return true;
     }
 
     private async Task DeleteAsync()

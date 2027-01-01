@@ -325,6 +325,13 @@ SOR4ModStudio.sln
 - 0.3.4 : `MapPlaces` relie un lieu (`NewMapSpec.Place`, sinon mots de la description) à ses dessins embarqués (`Levels/Decors/*.png`) et à ses `DestroyableObjectData`. `MapSupports.Paint` peint les lance-flammes dans la carte : bouche (`Mouths`) à `JetAbove` = 52 px au-dessus du point du danger ; la buse du jeu n'est plus posée. `CrateFor` choisit l'objet, sauf `MapStop.CrateChosen`. `TweakEngineRevision` 37.
 - Mode capture : dessin forcé sans écran (`App.DrawWithoutDisplay`), sinon les images sont vides quand la session Windows est en arrière-plan.
 
+## Éditeur de carte (1.6.0)
+- `Pages/MapEditorPage.cs` : vignettes, ouverture de `VisualLevelEditor` sur une copie, contrôle, `LevelLibrary.Save`, puis mise à jour de l'histoire ou de la survie jouée. `MainWindow.ReleaseMap` refuse une carte modifiée ailleurs.
+- `Levels/MapItems.cs` : ajout, changement, déplacement et retrait d'un seul objet. `Pinned` fige la place, le type et le contenu actuels des autres avant d'écrire, car le tirage dépend du nombre d'objets. Un déplacement seul ne fige que les places.
+- `MapSpot.Kind` et `MapSpot.Item` : nuls = tirage de l'étape, `Item` vide = rien. Nuls par défaut, donc même fichier écrit qu'avant et `TweakEngineRevision` inchangée.
+- `NewMapSpec.StopsPlaced` : zones posées à la main. `Arrange` les garde si elles tiennent, sinon appelle `Spread` ; `Densify` n'ajoute alors pas d'étape de relais.
+- `Pages/VisualLevelEditor.Objets.cs` : liste « Ajouter », élément choisi, panneau de réglages.
+
 ## Import d'arènes (1.5.0)
 - `Levels/ArenaImport.cs`, sans écriture : `Sources` (fichiers et dossiers ; l'image d'une carte choisie avec son `niveau.json` n'est pas reprise), `BiomeFromName` (mots entiers, sans accents), `EmptiestBiome` (lieu rétro en dernier), `Fit` (partagé avec l'éditeur), `Read`, `Survival` (limite `MaxArenasPerBiome`, `ArenasOnly` si un lieu déborde).
 - Une carte lue est contrôlée par `ShareFile.Check`, comme un partage, et reçoit un nouvel identifiant.

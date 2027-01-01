@@ -451,7 +451,7 @@ public sealed partial class SurvivalPage
         AutomationProperties.SetName(loot, "Objets posés au sol");
         foreach (var (v, l) in LevelsPage.Loots.Where(x => x.Value != CrateLoot.Specific)) loot.Items.Add(new ComboBoxItem { Content = l, Tag = v });
         loot.SelectedItem = loot.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (CrateLoot)x.Tag == stop.GroundLoot) ?? loot.Items[0];
-        loot.SelectionChanged += (_, _) => { if ((loot.SelectedItem as ComboBoxItem)?.Tag is CrateLoot c) stop.GroundLoot = c; };
+        loot.SelectionChanged += (_, _) => { if ((loot.SelectedItem as ComboBoxItem)?.Tag is CrateLoot c) { MapItems.FollowStop(stop, ground: true); stop.GroundLoot = c; } };
         panel.Children.Add(Ui.Text("🗡️ Objets posés au sol au début", 13, FontWeights.SemiBold));
         panel.Children.Add(Ui.Row(LevelsPage.Stepper("Objets au sol", stop.GroundItems, 0, MapEffects.MaxGroundItems, v => stop.GroundItems = v), loot));
 
@@ -497,6 +497,24 @@ public sealed partial class SurvivalPage
         }
         else if (active != null && active.Arenas.Contains(lv.Id)) await UseAsync(studio.State.Survivals.FirstOrDefault(s => s.Name == active.Name) ?? active);
         Build();
+    }
+
+    /// <summary>L'arène est-elle libre pour l'éditeur de carte ? Non si elle est ouverte ici.</summary>
+    internal bool Release(string id) => _arena?.Id != id;
+
+    /// <summary>Après un enregistrement fait dans l'éditeur de carte : survie d'essai, ou mise à jour de la survie jouée.</summary>
+    internal static async Task ArenaSavedAsync(CustomLevel lv, bool play)
+    {
+        var studio = Services.Studio!; var active = studio.State.Settings.Survival;
+        if (play)
+        {
+            var test = new CustomSurvival { Name = TestSurvivalName, Arenas = { lv.Id }, ArenasOnly = true };
+            studio.State.Survivals.RemoveAll(s => s.Name == TestSurvivalName);
+            studio.State.Survivals.Add(test.Clone());
+            studio.SaveState();
+            if (await UseAsync(test) && MainWindow.Confirm($"Arène « {lv.Name} » prête ✅\n\nDans le jeu : « SURVIE », puis jouez jusqu'à son lieu.\n\nLancer le jeu maintenant ?")) HomePage.Play();
+        }
+        else if (active != null && active.Arenas.Contains(lv.Id)) await UseAsync(studio.State.Survivals.FirstOrDefault(s => s.Name == active.Name) ?? active);
     }
 
     private async Task DeleteArenaAsync(CustomLevel lv)

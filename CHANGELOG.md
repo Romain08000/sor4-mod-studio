@@ -5,6 +5,19 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [1.6.0] - 2027-01-01
+
+### Ajouté
+- 🗺️ **Page « Éditeur de carte »** : tous vos niveaux et toutes vos arènes en vignettes. Une carte s'ouvre directement sur son image, s'enregistre, puis s'essaie dans le jeu.
+- ➕ **Ajout à l'endroit voulu** : objets à casser, objets à ramasser, pièges et événements rejoignent les éléments du jeu et les flammes dans la liste « Ajouter ».
+- 🎛️ **Réglages élément par élément** : type d'un objet, contenu d'une caisse, événement, position exacte en pixels. Changer ou retirer un objet ne modifie pas les autres.
+- 🗑️ Clic droit, touche Suppr ou bouton « Retirer » pour tous les éléments ; Ctrl+Z annule.
+- 🚫 Un ajout impossible est refusé avec la raison (hors d'une zone de combat, trop d'objets, élément que la Survie n'affiche pas).
+
+### Modifié
+- ⚔️ Les zones de combat déplacées à la main gardent leur place à l'enregistrement. Si elles ne tiennent plus dans la carte, elles sont réparties régulièrement comme avant.
+- « Copier cette étape » copie aussi la place et les réglages de ses objets.
+
 ## [1.5.0] - 2027-01-01
 
 ### Ajouté

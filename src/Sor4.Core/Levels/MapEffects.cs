@@ -96,10 +96,12 @@ public static class MapEffects
         var items = NewMapBuilder.DrawGround(s, Math.Max(0, s.Stops.IndexOf(stop)), stop, n);
         double x0 = NewMapBuilder.StopX(s, stop), w = NewMapBuilder.ArenaWidth;
         double y = NewMapBuilder.Bottom + (s.FloorBottomPx + s.FloorTopPx) / 2.0 / NewMapBuilder.PxPerUnit;
-        for (int i = 0; i < Math.Min(n, items.Count); i++)
+        for (int i = 0; i < n; i++)
         {
+            string? item = (stop.GroundSpots != null && i < stop.GroundSpots.Count ? stop.GroundSpots[i]?.Item : null) ?? (i < items.Count ? items[i] : null);
+            if (string.IsNullOrEmpty(item)) break;
             var (gx, gy) = MapSpot.Pick(stop.GroundSpots, i, s, stop, (x0 + w * (0.22 + 0.17 * i), y + (i % 2 == 0 ? 0.3 : -0.3)));
-            list.Add((gx, gy, items[i]));
+            list.Add((gx, gy, item));
         }
         return list;
     }

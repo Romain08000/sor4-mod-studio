@@ -215,6 +215,8 @@ public static class ShareFile
         foreach (var s in m.Stops)
         {
             if (s.Props.Any(p => MapProps.Find(p.Kind) == null)) throw new InvalidDataException("Un élément de décor est inconnu de cette version du logiciel.");
+            foreach (var spot in (s.CrateSpots ?? new()).Concat(s.GroundSpots ?? new()))
+                if (!string.IsNullOrEmpty(spot?.Item) && bf.Find("PickupData", spot.Item) == null) throw new InvalidDataException("Objet à ramasser absent de votre jeu : " + spot.Item);
             if (s.GroundItems is < 0 or > 3 || s.Traps is < 0 or > 3 || s.Props.Count > 40) throw new InvalidDataException("Trop d'objets dans une étape.");
         }
         if (m.Lights.Count > 400 || m.Lights.Any(l => MapEffects.LightKinds.All(k => k.Key != l.Kind))) throw new InvalidDataException("Les flammes du niveau sont illisibles.");
