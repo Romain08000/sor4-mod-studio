@@ -203,6 +203,7 @@ public sealed partial class VisualLevelEditor
         var del = Ui.Button("🗑️ Retirer", (_, _) => RemoveItem());
         AutomationProperties.SetName(del, "Retirer l'élément");
         box.Children.Add(del);
+        if (t.Kind != DragKind.Light && _s.Arena == null && _s.Stops.Count > 1) box.Children.Add(CopyChoice(t));
         _side.Children.Add(Ui.Card(box, Ui.Res("Orange")));
     }
 }

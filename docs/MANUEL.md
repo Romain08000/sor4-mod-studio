@@ -303,6 +303,7 @@ Il faut une IA d'images réglée dans **Réglages ➜ 🤖** : l'IA locale (mod�
 
 **Partager avec un autre PC** (1.3.0) : « 📤 Partager » crée un seul fichier `.sor4partage`. Le bouton se trouve sur chaque personnage créé d'après une photo, dans l'éditeur d'un niveau déjà enregistré, dans la liste des arènes de Survie et dans « 📚 Mes histoires » (les niveaux créés de l'histoire partent avec elle). Sur l'autre PC, « 📥 Ouvrir un partage » ou un glisser-déposer sur la fenêtre l'ajoute, sans rien remplacer.
 
+- **Une survie complète** (1.7.0) : dans « 📚 Mes survies », « 📤 Partager » envoie ses réglages et ses arènes. L'autre PC doit avoir la 1.7.0 ou plus.
 - La photo n'est pas dans le fichier, mais le visage dessiné reste reconnaissable : demandez l'accord de la personne.
 - Un personnage reçu est repeint à partir du jeu installé : comptez quelques minutes. S'il y a déjà quatre personnages en plus dans le jeu, il est gardé de côté.
 - Les cartes voyagent en JPEG de haute qualité pour alléger le fichier.
@@ -312,7 +313,7 @@ Il faut une IA d'images réglée dans **Réglages ➜ 🤖** : l'IA locale (mod�
 
 **Voir un personnage en mouvement** (1.1.0) : cliquez sur « 🎬 Voir en mouvement », dans la liste ou avant d'enregistrer un nouveau personnage. Choisissez un mouvement à droite ; « ⏸️ Pause », « ◀️ » et « ▶️ » servent à regarder image par image, « 🐢 Au ralenti » à ralentir.
 
-**Changer les couleurs plus tard** : dans la liste des personnages créés, cliquez sur « 🎨 Modifier les couleurs », choisissez peau, cheveux ou vêtements, puis « 💾 Enregistrer ces couleurs ». Ni la photo ni l'IA ne sont nécessaires. Le logiciel garde les têtes dessinées, pas la photo.
+**Changer les couleurs plus tard** : dans la liste des personnages créés, cliquez sur « 🎨 Modifier les couleurs », choisissez peau, cheveux ou vêtements, puis « 💾 Enregistrer ces couleurs ». Ni la photo ni l'IA ne sont nécessaires. Le logiciel garde les têtes dessinées, pas la photo. Un personnage en plus créé sans photo se modifie aussi (1.7.0) : sa tenue s'ouvre avec les couleurs déjà choisies. S'il date d'avant la 1.7.0, ses choix n'avaient pas été gardés : il repart des couleurs de sa tenue.
 
 ![La liste des personnages créés et la modification des couleurs](images/capture-photo-couleurs.png)
 
@@ -443,12 +444,13 @@ La page **🗺️ Éditeur de carte** montre tous vos niveaux et toutes vos arè
 
 1. **Ajouter** : choisissez dans la liste un objet à casser, un objet à ramasser, un piège, un événement, un élément du jeu ou une flamme, puis cliquez sur la carte. Sauf pour les flammes, cliquez dans une zone de combat ⚔️.
 2. **Régler** : cliquez sur un élément ; ses réglages s'affichent à droite. Une caisse a son type et son contenu, un objet au sol peut être remplacé, un piège ou un événement peut changer de sorte.
-3. **Déplacer** : faites glisser l'élément, ou tapez sa position exacte en pixels, puis Entrée.
+3. **Déplacer** : faites glisser l'élément, ou tapez sa position exacte en pixels, puis Entrée. **Copier dans** (1.7.0) ajoute le même élément dans une autre zone, ou dans toutes les autres.
 4. **Retirer** : clic droit, touche **Suppr** ou **🗑️ Retirer**. **Ctrl+Z** annule.
 5. **💾 Enregistrer**.
 
 ![Un objet choisi et ses réglages](images/capture-editeur-reglage.png)
 
+- **Ennemis** (1.7.0) : cliquez sur une zone de combat ⚔️ d'un niveau pour choisir ses ennemis, leur nombre, leur côté et leur rythme d'arrivée. Ctrl+Z annule.
 - Une zone de combat n'a qu'une sorte de piège et qu'un événement. Un ajout impossible est refusé, avec la raison.
 - Dans une arène, seuls les éléments que la Survie sait afficher sont proposés.
 - Les zones de combat déplacées à la main gardent leur place. Dans 🛠️ Niveaux, ajouter une étape les répartit de nouveau régulièrement.

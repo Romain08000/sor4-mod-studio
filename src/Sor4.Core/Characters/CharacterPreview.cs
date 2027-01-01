@@ -39,6 +39,9 @@ public sealed class CharacterPreview
         ("💨 Attaque en avant", new[] { forward }), ("⭐ Attaque étoile", new[] { star }), ("🗡️ Coup avec une arme", new[] { weapon }),
     };
 
+    /// <summary>Opacité sous laquelle un dessin ne se voit plus vraiment.</summary>
+    private const double MinAlpha = 0.2;
+
     private readonly Dictionary<string, IReadOnlyList<IReadOnlyList<SpritePart>>> _anims = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (ProtoMessage Sprite, List<string> Textures)> _sprites;
     private readonly Func<string, RgbaImage?> _texture;
@@ -79,6 +82,9 @@ public sealed class CharacterPreview
         var run = new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) };
         var bounds = new SpriteBounds[poses.Count]; int done = 0;
         Parallel.For(0, poses.Count, run, i => { bounds[i] = AnimatedSprites.Bounds(poses[i], Sprite); progress?.Report(Interlocked.Increment(ref done) / (2.0 * poses.Count)); });
+        // Fin d'un mouvement : l'effet qui s'efface ou un repère vide, sans le personnage. En boucle, l'aperçu semblait vide.
+        bool Seen(int pose) => poses[pose].Any(p => p.Alpha >= MinAlpha && !AnimatedSprites.Bounds(new[] { p }, Sprite).IsEmpty);
+        int last = order.FindLastIndex(Seen); if (last >= 0) order.RemoveRange(last + 1, order.Count - last - 1);
         var area = bounds.Aggregate(default(SpriteBounds), (a, b) => a.Union(b));
         if (area.IsEmpty) throw new InvalidDataException($"Aucune image pour « {move.Label} ».");
         var images = new RgbaImage[poses.Count];

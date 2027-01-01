@@ -171,6 +171,7 @@ public static class PhotoHeads
         }
         // Crâne rasé : les « cheveux » sont de la peau, une seule couleur pour toute la tête.
         bool shaved = Gap(drawn.Hair.R, drawn.Hair.G, drawn.Hair.B, drawn.Skin) < .22;
+        var marks = FindMarks(heads);
         double ink = Math.Min(45, Math.Min(Top(drawn.Skin), Top(drawn.Hair)) * .6);
         return heads.ToDictionary(kv => kv.Key, kv =>
         {
@@ -184,16 +185,27 @@ public static class PhotoHeads
                     if (px[o + 3] > 60 && Math.Max(a, Math.Max(b, c)) > ink) vote = !shaved && Gap(a, b, c, drawn.Hair) < Gap(a, b, c, drawn.Skin) ? 1 : -1;
                     line += vote; sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + line;
                 }
+            var isHair = new bool[n]; var gaps = new (float Hair, float Skin)[n];
+            if (!shaved) Parallel.For(0, h, y =>
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    int i = y * w + x, o = i * 4; if (img.Pixels[o + 3] == 0) continue;
+                    double a = img.Pixels[o], b = img.Pixels[o + 1], c = img.Pixels[o + 2]; if (Math.Max(a, Math.Max(b, c)) <= ink * .5) continue;
+                    int x0 = Math.Max(0, x - r), x1 = Math.Min(w, x + r + 1), y0 = Math.Max(0, y - r), y1 = Math.Min(h, y + r + 1);
+                    int near = sum[y1 * (w + 1) + x1] - sum[y0 * (w + 1) + x1] - sum[y1 * (w + 1) + x0] + sum[y0 * (w + 1) + x0];
+                    double gh = Gap(a, b, c, drawn.Hair), gs = Gap(a, b, c, drawn.Skin); gaps[i] = ((float)gh, (float)gs);
+                    isHair[i] = gh - gs < .5 * near / ((x1 - x0) * (y1 - y0));
+                }
+            });
+            if (!shaved) KeepRealHair(isHair, gaps, w, h, marks[kv.Key]);
             Parallel.For(0, h, y =>
             {
                 for (int x = 0; x < w; x++)
                 {
                     int o = (y * w + x) * 4; if (px[o + 3] == 0) continue;
                     double a = img.Pixels[o], b = img.Pixels[o + 1], c = img.Pixels[o + 2], v = Math.Max(a, Math.Max(b, c)); if (v <= ink * .5) continue;
-                    int x0 = Math.Max(0, x - r), x1 = Math.Min(w, x + r + 1), y0 = Math.Max(0, y - r), y1 = Math.Min(h, y + r + 1);
-                    int near = sum[y1 * (w + 1) + x1] - sum[y0 * (w + 1) + x1] - sum[y1 * (w + 1) + x0] + sum[y0 * (w + 1) + x0];
-                    double gh = Gap(a, b, c, drawn.Hair), gs = Gap(a, b, c, drawn.Skin);
-                    bool hair = !shaved && gh - gs < .5 * near / ((x1 - x0) * (y1 - y0));
+                    bool hair = isHair[y * w + x];
                     var (from, to) = hair ? (drawn.Hair, wanted.Hair) : (drawn.Skin, wanted.Skin);
                     // Blanc de l'œil et dents : clairs et sans couleur, au milieu de la peau.
                     if (!hair && v > 150 && v - Math.Min(a, Math.Min(b, c)) < 28 && Top(from) - Math.Min(from.R, Math.Min(from.G, from.B)) > 50) continue;
@@ -203,6 +215,27 @@ public static class PhotoHeads
             });
             return new RgbaImage(w, h, px, premultiplied: false);
         });
+    }
+
+    /// <summary>
+    /// Verres, lèvres et ombres ressemblent parfois autant aux cheveux qu'à la peau (cheveux ras, peau foncée).
+    /// Une tache n'est gardée que si elle tient au haut du crâne, ou si elle a nettement la couleur des cheveux (barbe, sourcils).
+    /// </summary>
+    private static void KeepRealHair(bool[] hair, (float Hair, float Skin)[] gaps, int w, int h, (double X1, double Y1, double X2, double Y2) mark)
+    {
+        double crown = (mark.Y1 + .3 * (mark.Y2 - mark.Y1)) * h; var seen = new bool[hair.Length]; var spot = new List<int>();
+        for (int s = 0; s < hair.Length; s++)
+        {
+            if (!hair[s] || seen[s]) continue;
+            spot.Clear(); spot.Add(s); seen[s] = true; double gh = 0, gs = 0; bool top = false;
+            for (int q = 0; q < spot.Count; q++)
+            {
+                int i = spot[q], x = i % w; gh += gaps[i].Hair; gs += gaps[i].Skin; top |= i / w < crown;
+                void Add(int j) { if (hair[j] && !seen[j]) { seen[j] = true; spot.Add(j); } }
+                if (x > 0) Add(i - 1); if (x + 1 < w) Add(i + 1); if (i >= w) Add(i - w); if (i + w < hair.Length) Add(i + w);
+            }
+            if (!top && gh > gs * .5) foreach (int i in spot) hair[i] = false;
+        }
     }
 
     private sealed record Shape(double Top, double Height, double CrownX, double? ChinY, double ChinX, Func<double, double> Middle);

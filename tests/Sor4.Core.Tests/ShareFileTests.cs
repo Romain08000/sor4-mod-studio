@@ -2,6 +2,7 @@ using System.IO.Compression;
 using Sor4.Core.Characters;
 using Sor4.Core.Levels;
 using Sor4.Core.Story;
+using Sor4.Core.Survival;
 using Sor4.Core.Textures;
 
 namespace Sor4.Core.Tests;
@@ -55,6 +56,29 @@ public class ShareFileTests
         Assert.Equal(new[] { "Docks", "Docks (2)" }, a.Levels.Select(l => l.Name)); Assert.Equal(new[] { "Saga", "Saga (2)" }, a.Stories.Select(s => s.Name));
         Assert.NotEqual(lv.Id, r.Levels[0].Id); Assert.Equal(new[] { game, r.Levels[0].StagePath(0) }, r.Story!.Chapters[0]);
         Assert.NotEqual(libA.FolderOf(lv), libA.FolderOf(r.Levels[0])); Assert.True(File.Exists(Path.Combine(libA.FolderOf(r.Levels[0]), LevelLibrary.ImageFile)));
+    }
+
+    [SampleFact]
+    public void Une_survie_arrive_avec_ses_arenes_et_ses_reglages()
+    {
+        using var t = new TempDir(); var a = new StudioState(); var lib = new LevelLibrary(t.Sub("a")); var bf = Samples.Vanilla(); string file = Path.Combine(t.Path, "v" + ShareFile.Extension);
+        var places = SurvivalConfig.Biomes(bf);
+        foreach (var p in new[] { places[0], places[2] })
+        {
+            var spec = NewMapBuilder.RandomArena(p.Key, new Random(3)); spec.Source = NewMapSpec.SourceImage; spec.GameArt = false;
+            var lv = new CustomLevel { Name = "Arène " + p.Key, Map = spec }; lib.Save(lv, Plain(spec.WidthPx, spec.HeightPx)); a.Levels.Add(lv);
+        }
+        var sv = new CustomSurvival { Name = "Nuit", StartPercent = 60, PauseSeconds = 4, HealingItem = SurvivalConfig.Chicken, ArenasOnly = true, Arenas = a.Levels.Select(l => l.Id).ToList() }; a.Survivals.Add(sv);
+        Assert.Equal(2, ShareFile.ExportSurvival(sv, a.Levels, lib, file, "1.7.0"));
+        Assert.Equal(2, ShareFile.Read(file).Format);
+
+        var r = ShareFile.ImportLevels(a, lib, file, bf); var got = r.Survival!;
+        Assert.Equal(new[] { "Nuit", "Nuit (2)" }, a.Survivals.Select(s => s.Name)); Assert.Equal((60, 4d, SurvivalConfig.Chicken, true), (got.StartPercent, got.PauseSeconds, got.HealingItem, got.ArenasOnly));
+        Assert.Equal(4, a.Levels.Count); Assert.Equal(r.Levels.Select(l => l.Id), got.Arenas); Assert.Empty(got.Arenas.Intersect(sv.Arenas));
+
+        // Sans arène, seuls les réglages partent ; les autres partages gardent le format des versions précédentes.
+        Assert.Equal(0, ShareFile.ExportSurvival(new CustomSurvival { Name = "Simple" }, a.Levels, lib, file, "1.7.0")); Assert.Equal("Simple", ShareFile.ImportLevels(a, lib, file, bf).Survival!.Name);
+        ShareFile.ExportLevel(a.Levels[0], lib, file, "1.7.0"); Assert.Equal(1, ShareFile.Read(file).Format);
     }
 
     [Fact]

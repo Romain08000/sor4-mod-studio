@@ -78,6 +78,38 @@ public static class MapItems
         return null;
     }
 
+    /// <summary>Copie un élément dans une autre zone, à la même place relative (un peu à côté s'il reste dans la sienne). Renvoie la raison du refus, ou null.</summary>
+    public static string? Copy(NewMapSpec s, MapStop from, MapItemType type, int index, MapStop to)
+    {
+        var spots = Pinned(s, from, type); if (index < 0 || index >= spots.Count) return "Cet élément n'existe plus.";
+        var spot = Beside(spots[index], from == to); var (x, y) = spot.ToGame(s, to);
+        return type switch
+        {
+            MapItemType.Crate => AddCrate(s, to, spot.Kind!, spot.Item, x, y),
+            MapItemType.Ground => AddGround(s, to, spot.Item!, x, y),
+            _ => AddTrap(s, to, from.Trap, x, y),
+        };
+    }
+
+    public static string? CopyProp(MapStop from, int index, MapStop to)
+    {
+        if (index < 0 || index >= from.Props.Count) return "Cet élément n'existe plus.";
+        if (to.Props.Count >= MapProps.MaxPerStop) return $"Au plus {MapProps.MaxPerStop} éléments du jeu par zone de combat.";
+        var p = from.Props[index].Clone(); p.Spot = Beside(p.Spot, from == to); to.Props.Add(p); return null;
+    }
+
+    public static string? CopyEvent(MapStop from, MapStop to)
+    {
+        if (from.Event == StopEvent.None) return "Cet élément n'existe plus.";
+        if (to.Event != StopEvent.None) return "Cette zone a déjà un événement : retirez-le d'abord.";
+        to.Event = from.Event; to.EventSpot = from.EventSpot?.Clone(); return null;
+    }
+
+    private static MapSpot Beside(MapSpot p, bool same)
+    {
+        p = p.Clone(); if (same) p.X += p.X > .5 ? -.08 : .08; return p;
+    }
+
     public static void Remove(NewMapSpec s, MapStop stop, MapItemType type, int index)
     {
         var spots = Pinned(s, stop, type);

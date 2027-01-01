@@ -23,6 +23,10 @@ public sealed class PartModel
 {
     public string Character { get; }
     public IReadOnlyList<PartDef> Parts { get; }
+    /// <summary>Pièces sombres de teintes différentes qui se touchent (ceinture vert foncé de Floyd) : aplats sombres séparés plus finement.</summary>
+    public bool FineDark { get; init; }
+    /// <summary>Carte transposée à une autre tenue : chaque image peut avoir sa jumelle dans la tenue d'origine.</summary>
+    public bool IsDerived => _translate != null;
 
     public PartModel(string character, IReadOnlyList<PartDef> parts) { Character = character; Parts = parts; }
 
@@ -70,7 +74,7 @@ public sealed class PartModel
                 }
                 parts.Add(new PartDef(p.GetProperty("key").GetString()!, p.GetProperty("name").GetString()!, seeds));
             }
-            result[ch.Name] = new PartModel(name, parts);
+            result[ch.Name] = new PartModel(name, parts) { FineDark = ch.Value.TryGetProperty("fineDark", out var fd) && fd.GetBoolean() };
         }
         return result;
     }
@@ -98,7 +102,7 @@ public sealed class PartModel
         if (votes.Count == 0) return this;
         var map = new System.Collections.Concurrent.ConcurrentDictionary<int, int>();
         foreach (var (kv, d) in votes) map[kv] = d.MaxBy(x => x.Value).Key;
-        return new PartModel(Character, Parts) { _translate = map, _known = votes.Keys.ToArray() };
+        return new PartModel(Character, Parts) { FineDark = FineDark, _translate = map, _known = votes.Keys.ToArray(), _blackened = Blackened(b, v) };
     }
 
     private System.Collections.Concurrent.ConcurrentDictionary<int, int>? _translate;
@@ -128,6 +132,172 @@ public sealed class PartModel
             px[i] = (byte)(c >> 16); px[i + 1] = (byte)(c >> 8); px[i + 2] = (byte)c;
         }
         return new RgbaImage(src.Width, src.Height, px, premultiplied: false);
+    }
+
+    // ---------- Image jumelle (tenues 2 à 4) ----------
+
+    private const int TwinReach = 6;
+    /// <summary>Recouvrement minimal des silhouettes pour que deux images soient le même dessin.</summary>
+    private const double TwinOverlap = 0.93;
+
+    /// <summary>
+    /// Même dessin dans la tenue d'origine : ses parties sont reprises telles quelles, au lieu d'être devinées d'après
+    /// des couleurs que deux pièces partagent souvent dans l'autre tenue (gilet et peau, bandages et manches).
+    /// Null si les silhouettes ne se superposent pas.
+    /// </summary>
+    /// <returns>Les parties de <paramref name="image"/>, et le dessin d'origine ramené à sa place (pour le relief).</returns>
+    public (int[] Parts, RgbaImage Shape)? ClassifyTwin(RgbaImage image, RgbaImage twin)
+    {
+        var v = image.Premultiplied ? TextureCodec.Unpremultiply(image) : image; var b = twin.Premultiplied ? TextureCodec.Unpremultiply(twin) : twin;
+        if (Align(v, b) is not { } at) return null;
+        var from = new PartModel(Character, Parts) { FineDark = FineDark }.Classify(b);
+        // Tenue d'origine déjà repeinte par un mod : ses couleurs ne disent plus rien, on garde l'ancienne méthode.
+        int lit = 0, known = 0;
+        for (int k = 0; k < from.Length; k++)
+            if (b.Pixels[k * 4 + 3] >= 64 && Math.Max(b.Pixels[k * 4], Math.Max(b.Pixels[k * 4 + 1], b.Pixels[k * 4 + 2])) >= 40) { lit++; if (from[k] >= 0) known++; }
+        if (known < lit * 0.5) return null;
+        int W = v.Width, H = v.Height; var owner = new int[W * H]; var shape = (byte[])ToBaseColors(v).Pixels.Clone(); var open = new bool[W * H];
+        for (int k = 0; k < owner.Length; k++)
+        {
+            owner[k] = -1; int i = k * 4; if (v.Pixels[i + 3] == 0) continue;
+            int x = k % W - at.X, y = k / W - at.Y; bool inside = x >= 0 && y >= 0 && x < b.Width && y < b.Height;
+            int j = inside ? (y * b.Width + x) * 4 : 0;
+            if (inside && b.Pixels[j + 3] >= 64)
+            {
+                owner[k] = from[j / 4]; shape[i] = b.Pixels[j]; shape[i + 1] = b.Pixels[j + 1]; shape[i + 2] = b.Pixels[j + 2];
+                // Contour du dessin d'origine, mais couleur ici : le trait a bougé d'un pixel.
+                open[k] = owner[k] < 0 && Math.Max(b.Pixels[j], Math.Max(b.Pixels[j + 1], b.Pixels[j + 2])) < 16;
+            }
+            else open[k] = true;
+            if (open[k] && v.Pixels[i + 3] >= 64 && Math.Max(v.Pixels[i], Math.Max(v.Pixels[i + 1], v.Pixels[i + 2])) < 40) open[k] = false;
+        }
+        for (int pass = 0; pass < 3; pass++)
+        {
+            var add = new List<(int K, int From)>();
+            for (int k = 0; k < owner.Length; k++)
+            {
+                if (!open[k] || owner[k] >= 0) continue;
+                int x = k % W, near = x > 0 && owner[k - 1] >= 0 ? k - 1 : x + 1 < W && owner[k + 1] >= 0 ? k + 1 : k >= W && owner[k - W] >= 0 ? k - W : k + W < owner.Length && owner[k + W] >= 0 ? k + W : -1;
+                if (near >= 0) add.Add((k, near));
+            }
+            if (add.Count == 0) break;
+            foreach (var (k, n) in add) owner[k] = owner[n];
+        }
+        return (owner, new RgbaImage(W, H, shape, premultiplied: false));
+    }
+
+    /// <summary>Décalage qui superpose les deux silhouettes, ou null si ce n'est pas le même dessin.</summary>
+    private static (int X, int Y)? Align(RgbaImage v, RgbaImage b)
+    {
+        int dw = v.Width - b.Width, dh = v.Height - b.Height;
+        if (Math.Abs(dw) > TwinReach * 2 || Math.Abs(dh) > TwinReach * 2) return null;
+        double Overlap(int ox, int oy, int step)
+        {
+            int both = 0, any = 0;
+            for (int y = Math.Min(0, oy); y < Math.Max(v.Height, b.Height + oy); y += step)
+                for (int x = Math.Min(0, ox); x < Math.Max(v.Width, b.Width + ox); x += step)
+                {
+                    bool p = x >= 0 && y >= 0 && x < v.Width && y < v.Height && v.Pixels[(y * v.Width + x) * 4 + 3] >= 64;
+                    int bx = x - ox, by = y - oy; bool q = bx >= 0 && by >= 0 && bx < b.Width && by < b.Height && b.Pixels[(by * b.Width + bx) * 4 + 3] >= 64;
+                    if (p && q) both++; if (p || q) any++;
+                }
+            return any == 0 ? 0 : (double)both / any;
+        }
+        if (dw == 0 && dh == 0 && Overlap(0, 0, 1) > 0.995) return (0, 0);
+        double best = 0; (int X, int Y) at = default;
+        for (int oy = Math.Min(0, dh) - 2; oy <= Math.Max(0, dh) + 2; oy++)
+            for (int ox = Math.Min(0, dw) - 2; ox <= Math.Max(0, dw) + 2; ox++)
+            { double o = Overlap(ox, oy, 2); if (o > best) { best = o; at = (ox, oy); } }
+        return best >= TwinOverlap ? at : null;
+    }
+
+    // ---------- Pièces devenues noires (bandages de Cherry, tenue 4) ----------
+
+    private sealed record BlackPart(int Part, double[] Beside, (byte R, byte G, byte B) Base);
+    private List<BlackPart> _blackened = new();
+    private const int BlackRadius = 2;
+    private static bool IsBlack(byte[] p, int k) => p[k * 4 + 3] >= 64 && Math.Max(p[k * 4], Math.Max(p[k * 4 + 1], p[k * 4 + 2])) < 16;
+
+    /// <summary>Pièces aussi noires que les traits dans l'autre tenue, avec les pièces qui les bordent sur l'aperçu.</summary>
+    private List<BlackPart> Blackened(RgbaImage b, RgbaImage v)
+    {
+        var res = new List<BlackPart>(); var from = Classify(b);
+        for (int q = 0; q < Parts.Count; q++)
+        {
+            if (Parts[q].Key.StartsWith('_')) continue;
+            int n = 0, black = 0; double sr = 0, sg = 0, sb = 0; var mine = new List<int>();
+            for (int k = 0; k < from.Length; k++)
+            {
+                if (from[k] != q) continue;
+                n++; if (IsBlack(v.Pixels, k)) black++; sr += b.Pixels[k * 4]; sg += b.Pixels[k * 4 + 1]; sb += b.Pixels[k * 4 + 2]; mine.Add(k);
+            }
+            if (n >= 60 && black > n * .5) res.Add(new BlackPart(q, Beside(mine, from, b.Width, b.Height, q), ((byte)(sr / n), (byte)(sg / n), (byte)(sb / n))));
+        }
+        // Déjà noir dans la tenue d'origine (sangle de Cherry) : ce n'est aucune de ces pièces, et cela doit le rester.
+        if (res.Count > 0)
+            foreach (var spot in ThickBlack(b))
+                if (spot.Count >= 60 && spot.Count(k => IsBlack(v.Pixels, k)) > spot.Count * .5) res.Add(new BlackPart(-1, Beside(spot, from, b.Width, b.Height, -1), default));
+        return res;
+    }
+
+    /// <summary>Taches noires plus épaisses qu'un trait.</summary>
+    private static List<List<int>> ThickBlack(RgbaImage v)
+    {
+        int w = v.Width, h = v.Height; var disc = new List<(int X, int Y)>(); var res = new List<List<int>>();
+        for (int y = -BlackRadius; y <= BlackRadius; y++) for (int x = -BlackRadius; x <= BlackRadius; x++) if (x * x + y * y <= BlackRadius * BlackRadius + 1) disc.Add((x, y));
+        var thick = new bool[w * h];
+        for (int y = BlackRadius; y < h - BlackRadius; y++)
+            for (int x = BlackRadius; x < w - BlackRadius; x++)
+                if (disc.All(d => IsBlack(v.Pixels, (y + d.Y) * w + x + d.X))) foreach (var d in disc) thick[(y + d.Y) * w + x + d.X] = true;
+        var seen = new bool[w * h];
+        for (int s = 0; s < thick.Length; s++)
+        {
+            if (!thick[s] || seen[s]) continue;
+            var spot = new List<int> { s }; seen[s] = true;
+            for (int q = 0; q < spot.Count; q++)
+            {
+                int i = spot[q], x = i % w;
+                void Add(int j) { if (thick[j] && !seen[j]) { seen[j] = true; spot.Add(j); } }
+                if (x > 0) Add(i - 1); if (x + 1 < w) Add(i + 1); if (i >= w) Add(i - w); if (i + w < thick.Length) Add(i + w);
+            }
+            if (spot.Count >= 20) res.Add(spot);
+        }
+        return res;
+    }
+
+    /// <summary>Part de chaque pièce autour d'un groupe de pixels (le trait noir est enjambé).</summary>
+    private double[] Beside(List<int> spot, int[] owner, int w, int h, int self)
+    {
+        const int reach = 5; var n = new double[Parts.Count];
+        foreach (int k in spot)
+            for (int d = 0; d < 4; d++)
+                for (int s = 1; s <= reach; s++)
+                {
+                    int x = k % w + (d == 0 ? s : d == 1 ? -s : 0), y = k / w + (d == 2 ? s : d == 3 ? -s : 0);
+                    if (x < 0 || y < 0 || x >= w || y >= h) break;
+                    int o = owner[y * w + x]; if (o == self && o >= 0) break;
+                    if (o >= 0) { n[o]++; break; }
+                }
+        double len = Math.Sqrt(n.Sum(a => a * a)); return len == 0 ? n : n.Select(a => a / len).ToArray();
+    }
+
+    /// <summary>
+    /// Image sans jumelle dont une pièce est aussi noire que les traits : les taches noires plus épaisses qu'un trait
+    /// reviennent à la pièce qui a les mêmes voisines sur l'aperçu. Null si la tenue n'a pas de telle pièce.
+    /// </summary>
+    public (int[] Parts, RgbaImage Shape)? ClassifyBlack(RgbaImage image)
+    {
+        if (_blackened.Count == 0) return null;
+        var v = image.Premultiplied ? TextureCodec.Unpremultiply(image) : image; int w = v.Width, h = v.Height;
+        var owner = Classify(v); var before = (int[])owner.Clone(); var shape = (byte[])ToBaseColors(v).Pixels.Clone();
+        foreach (var spot in ThickBlack(v))
+        {
+            var near = Beside(spot, before, w, h, -1);
+            var (score, best) = _blackened.Select(b => (Score: b.Beside.Zip(near, (a, c) => a * c).Sum(), Part: b)).MaxBy(t => t.Score);
+            if (score < .6 || best.Part < 0) continue;
+            foreach (int k in spot) { owner[k] = best.Part; (shape[k * 4], shape[k * 4 + 1], shape[k * 4 + 2]) = best.Base; }
+        }
+        return (owner, new RgbaImage(w, h, shape, premultiplied: false));
     }
 
     // ---------- Classement des pixels ----------
@@ -173,7 +343,7 @@ public sealed class PartModel
                     int nx = kx + (d == 0 ? 1 : d == 1 ? -1 : 0), ny = ky + (d == 2 ? 1 : d == 3 ? -1 : 0);
                     if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
                     int m = ny * W + nx;
-                    if (label[m] >= 0 || !Usable(m) || !Near(p, i, m * 4)) continue;
+                    if (label[m] >= 0 || !Usable(m) || !Near(p, i, m * 4) || FineDark && !NearDark(p, i, m * 4)) continue;
                     // Pas de dérive le long d'un dégradé : le pixel doit rester proche de la couleur moyenne de l'aplat
                     // (sinon une peau et un pantalon sans trait entre eux finissent dans le même aplat).
                     double mr = p[m * 4] - sr / n, mg = p[m * 4 + 1] - sg / n, mb = p[m * 4 + 2] - sb / n;
@@ -447,6 +617,13 @@ public sealed class PartModel
     {
         int dr = p[i] - p[j], dg = p[i + 1] - p[j + 1], db = p[i + 2] - p[j + 2];
         return dr * dr + dg * dg + db * db <= 22 * 22;
+    }
+
+    /// <summary>Deux pixels sombres voisins de teinte nettement différente (vert foncé contre brun foncé) ne vont pas ensemble.</summary>
+    private static bool NearDark(byte[] p, int i, int j)
+    {
+        if (Math.Max(p[i], Math.Max(p[i + 1], p[i + 2])) >= 64 || Math.Max(p[j], Math.Max(p[j + 1], p[j + 2])) >= 64) return true;
+        return Math.Abs(p[i] - p[i + 1] - (p[j] - p[j + 1])) <= 9 && Math.Abs(p[i + 1] - p[i + 2] - (p[j + 1] - p[j + 2])) <= 9;
     }
 
     /// <summary>sRGB → CIE Lab (D65).</summary>

@@ -36,6 +36,33 @@ public class PhotoCharacterTests
     }
 
     [Fact]
+    public void Cheveux_ras_recolores_sans_teinter_les_verres()
+    {
+        // Crâne à peine plus gris que la peau, et un « verre » de la même couleur que lui au milieu du visage.
+        const int n = 256; var px = new byte[n * n * 4];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                double dx = (x - n * .5) / (n * .25), dy = (y - n * .4) / (n * .3); int o = (y * n + x) * 4;
+                if (dx * dx + dy * dy > 1 && !(x > n * .4 && x < n * .55 && y > n * .5 && y < n * .9)) continue;
+                bool grey = y < n * .25 || (x > 150 && x < 175 && y > 95 && y < 115);
+                (px[o], px[o + 1], px[o + 2], px[o + 3]) = grey ? ((byte)92, (byte)70, (byte)52, (byte)255) : ((byte)110, (byte)67, (byte)41, (byte)255);
+            }
+        var heads = PhotoHeads.Order.ToDictionary(v => v, _ => new RgbaImage(n, n, px, premultiplied: false));
+        var drawn = PhotoHeads.MatchColors(PhotoColors.Default, heads) with { Hair = new(92, 70, 52) };
+        var t = PhotoHeads.Tint(heads, drawn with { Hair = new(60, 90, 220) })[HeadView.ThreeQuarter];
+        int lens = (105 * n + 162) * 4;
+        Assert.True(t.Pixels[lens + 2] < 100, "le verre ne doit pas devenir bleu");
+    }
+
+    [Fact]
+    public void Tete_baissee_garde_son_contour()
+    {
+        var h = PhotoHeads.CutOut(Head()); var m = PhotoHeads.FindMarks(Heads())[HeadView.Down]; var low = HeadBow.Lower(h, m);
+        for (int i = 3; i < h.Pixels.Length; i += 4) Assert.Equal(h.Pixels[i], low.Pixels[i]);
+    }
+
+    [Fact]
     public void Crane_en_haut_et_menton_au_dessus_du_cou()
     {
         var m = PhotoHeads.FindMarks(Heads());

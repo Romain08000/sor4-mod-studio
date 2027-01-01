@@ -61,12 +61,40 @@ public sealed partial class PhotoCharacter
                 var wide = m.Dilate(z); for (int i = 0; i < n; i++) if (wide[i] && dark[i]) boots[i] = true;
             }
         }
+        // Éclairage bleu d'un coup : veste et cheveux changent de teinte d'une image à l'autre.
+        var cloth = new bool[n]; var panel = new bool[n];
+        if (k.Cold)
+        {
+            // Peau à l'ombre : orangée et peu saturée, alors que le tissu tire sur le rouge franc, le rose ou le mauve.
+            for (int i = 0; i < n; i++) if (red[i] && H[i] is >= 9 and <= 45 && S[i] < .76 && V[i] > .68) { red[i] = false; skin[i] = true; tone[i] = S[i] > .55 ? 8 : 20; }
+            // Points roses ou mauves isolés au milieu de la peau : de l'ombre, pas du tissu.
+            var spots = m.Label(red, out var area); var beside = new int[area.Length]; var round = new int[area.Length];
+            for (int i = 0; i < n; i++)
+                if (spots[i] > 0) foreach (int j in new[] { i - 2, i + 2, i - 2 * w, i + 2 * w }) if (j >= 0 && j < n && spots[j] != spots[i] && Op(j)) { round[spots[i]]++; if (skin[j]) beside[spots[i]]++; }
+            for (int i = 0; i < n; i++) if (spots[i] > 0 && area[spots[i]] < 150 && beside[spots[i]] > .6 * round[spots[i]]) { red[i] = false; skin[i] = true; tone[i] = 20; }
+
+            var blue = new bool[n];
+            for (int i = 0; i < n; i++)
+            {
+                if (!Op(i) || skin[i] || edge[i] || red[i] || V[i] <= .1 || (H[i] is >= 40 and <= 75 && S[i] > .5)) continue;
+                bool teal = H[i] is >= 165 and <= 235 && S[i] >= .42;
+                bool strand = k.HairZone != null ? Inside(k.HairZone, k.Left ? w - 1 - i % w - Margin : i % w - Margin, i / w - Margin) : !teal && (S[i] < .42 || H[i] is >= 10 and <= 50);
+                hair[i] = strand; blue[i] = !strand && (teal || S[i] < .42 && V[i] < .75);
+            }
+            var lb = m.Label(blue, out var size); var touch = new int[size.Length]; var rim = new int[size.Length]; var wide = m.Dilate(red, 6);
+            for (int i = 0; i < n; i++) if (lb[i] > 0) { rim[lb[i]]++; if (wide[i]) touch[lb[i]]++; }
+            // Semelles et panneaux des bottes : au contact du rouge, et jamais le plus grand morceau, qui est la veste.
+            int coat = 0; for (int id = 1; id < size.Length; id++) if (coat == 0 || size[id] > size[coat]) coat = id;
+            for (int i = 0; i < n; i++) if (lb[i] > 0) { if (lb[i] != coat && touch[lb[i]] > .2 * rim[lb[i]]) panel[i] = true; else cloth[i] = true; }
+        }
         var px = (byte[])o.Clone();
         for (int i = 0; i < n; i++)
         {
             if (skin[i]) Set(px, i, _c.Skin, BlazeShade, tone[i]);
             else if (edge[i]) Set(px, i, _c.Skin, BlazeEdge, V[i]);
             else if (red[i]) Set(px, i, _c.Shirt, BlazeRed, V[i]);
+            else if (cloth[i]) Set(px, i, _c.Jacket, BlazeJacket, V[i]);
+            else if (panel[i]) Set(px, i, _c.Trousers, BlazeBoots, V[i]);
             else if (hair[i]) Set(px, i, _c.Hair, BlazeHair, V[i]);
             else if (dark[i] && !k.Cold) { if (boots[i]) Set(px, i, _c.Trousers, BlazeBoots, V[i]); else Set(px, i, _c.Jacket, BlazeJacket, V[i]); }
         }
@@ -78,5 +106,13 @@ public sealed partial class PhotoCharacter
         for (int i = 0; i < n; i++) if (((i % w - at.Value.X) * ax + (i / w - at.Value.Y) * ay) / L > L * .56) top[i * 4 + 3] = 0;
         Pose.Over(px, top);
         return px;
+    }
+
+    private static bool Inside(double[][] zone, double x, double y)
+    {
+        bool inside = false;
+        for (int i = 0, j = zone.Length - 1; i < zone.Length; j = i++)
+            if (zone[i][1] > y != zone[j][1] > y && x < (zone[j][0] - zone[i][0]) * (y - zone[i][1]) / (zone[j][1] - zone[i][1]) + zone[i][0]) inside = !inside;
+        return inside;
     }
 }

@@ -9,11 +9,12 @@ using Sor4.Core;
 using Sor4.Core.Characters;
 using Sor4.Core.Levels;
 using Sor4.Core.Story;
+using Sor4.Core.Survival;
 using Sor4.Core.Textures;
 
 namespace Sor4.App;
 
-/// <summary>Boutons « Partager » et « Ouvrir un partage », communs aux personnages, niveaux, arènes et histoires.</summary>
+/// <summary>Boutons « Partager » et « Ouvrir un partage », communs aux personnages, niveaux, arènes, survies et histoires.</summary>
 public static class ShareBox
 {
     private const string Filter = "Partage SOR4 Mod Studio (*" + ShareFile.Extension + ")|*" + ShareFile.Extension;
@@ -34,7 +35,7 @@ public static class ShareBox
             var dlg = new OpenFileDialog { Title = "Ouvrir un partage", Filter = Filter };
             if (dlg.ShowDialog() == true) await OpenAsync(dlg.FileName);
         });
-        b.ToolTip = "Ajoute le personnage, le niveau ou l'histoire d'un fichier " + ShareFile.Extension + ". Rien de ce que vous avez n'est remplacé.";
+        b.ToolTip = "Ajoute le personnage, le niveau, l'histoire ou la survie d'un fichier " + ShareFile.Extension + ". Rien de ce que vous avez n'est remplacé.";
         AutomationProperties.SetName(b, "Ouvrir un partage"); return b;
     }
 
@@ -56,6 +57,12 @@ public static class ShareBox
     {
         var studio = Services.Studio!; var all = studio.State.Levels.ToList();
         return ShareLevelsAsync(st.Name, ShareFile.LevelsOf(st, all), file => ShareFile.ExportStory(st, all, studio.LevelLibrary, file, AppVersion, Jpeg));
+    });
+
+    public static Button For(CustomSurvival sv) => ShareButton(sv.Name, () =>
+    {
+        var studio = Services.Studio!; var all = studio.State.Levels.ToList();
+        return ShareLevelsAsync(sv.Name, ShareFile.ArenasOf(sv, all), file => ShareFile.ExportSurvival(sv, all, studio.LevelLibrary, file, AppVersion, Jpeg));
     });
 
     private static Task ShareLevelsAsync(string name, IEnumerable<CustomLevel> levels, Action<string> write)
@@ -86,11 +93,13 @@ public static class ShareBox
 
         ShareReport? report = null;
         if (!await MainWindow.Instance.RunBusy("📥 Ajout du partage…", _ => Task.Run(() => { report = studio.ImportShare(file); }), "📥") || report == null) return;
-        bool arena = report.Story == null && report.Levels.All(l => l.IsArena);
-        Services.Log($"Partage ouvert : {report.Levels.Count} niveau(x), histoire : {(report.Story != null ? "oui" : "non")}.");
+        bool arena = report.Story == null && (report.Survival != null || report.Levels.All(l => l.IsArena));
+        Services.Log($"Partage ouvert : {report.Levels.Count} niveau(x), histoire : {(report.Story != null ? "oui" : "non")}, survie : {(report.Survival != null ? "oui" : "non")}.");
         MainWindow.Instance.Navigate(report.Story != null ? "histoires" : arena ? "survie" : "niveaux");
         string levels = string.Join(", ", report.Levels.Select(l => l.Name));
-        if (MainWindow.ShotDir == null) MainWindow.ShowInfo(report.Story != null
+        if (MainWindow.ShotDir == null) MainWindow.ShowInfo(report.Survival != null
+            ? $"La survie « {report.Survival.Name} » est ajoutée 🔥" + (levels.Length > 0 ? $"\n\nAvec ses arènes : {levels}." : "") + "\n\nPour la jouer : choisissez-la, puis « ✅ Utiliser cette survie »."
+            : report.Story != null
             ? $"L'histoire « {report.Story.Name} » est ajoutée 📖" + (levels.Length > 0 ? $"\n\nAvec ses niveaux : {levels}." : "") + "\n\nPour la jouer : « ✅ Utiliser cette histoire »."
             : (arena ? "Arène ajoutée 🗺️ : " : "Niveau ajouté 🗺️ : ") + levels + ".");
     }
@@ -126,6 +135,30 @@ public static class ShareBox
             var x = Read(a).Pixels; var y = Read(b).Pixels; if (x.Length != y.Length) return "tailles différentes";
             long sum = 0; int far = 0; for (int i = 0; i < x.Length; i++) { int d = Math.Abs(x[i] - y[i]); sum += d; if (d > 24) far++; }
             return $"écart moyen {sum / (x.Length * .75):0.00} sur 255, valeurs éloignées {100.0 * far / x.Length:0.000} %";
+        }
+    }
+
+    /// <summary>Essai : la survie en cours part dans un fichier avec ses arènes, revient, est comparée, puis retirée.</summary>
+    internal static async Task ShotSurvivalAsync(Sor4.Core.ModStudio studio)
+    {
+        if (studio.State.Settings.Survival?.Clone() is not { } sv) { Services.Log("Essai survie : aucune survie en cours."); return; }
+        string file = Path.Combine(MainWindow.ShotDir!, "essai-survie" + ShareFile.Extension);
+        string Rules(CustomSurvival s) { var c = s.Clone(); c.Name = ""; c.Arenas.Clear(); return System.Text.Json.JsonSerializer.Serialize(c); }
+        string Picture(CustomLevel l) => Path.Combine(studio.LevelLibrary.FolderOf(l), LevelLibrary.ImageFile);
+        var levels = studio.State.Levels.ToList(); var survivals = studio.State.Survivals.ToList(); var sent = ShareFile.ArenasOf(sv, levels);
+        try
+        {
+            await Task.Run(() => ShareFile.ExportSurvival(sv, levels, studio.LevelLibrary, file, AppVersion, Jpeg));
+            await OpenAsync(file);
+            var got = studio.State.Survivals.FirstOrDefault(s => !survivals.Contains(s)); var arenas = studio.State.Levels.Where(l => !levels.Contains(l)).ToList();
+            bool ok = got != null && Rules(got) == Rules(sv) && arenas.Count == sent.Count && got.Arenas.ToHashSet().SetEquals(arenas.Select(a => a.Id))
+                      && arenas.All(a => File.Exists(Picture(a)) && sent.Any(x => x.Map?.Arena == a.Map?.Arena));
+            Services.Log($"Essai survie : {new FileInfo(file).Length / 1048576.0:0.0} Mo, {sent.Count} arène(s) envoyée(s), {arenas.Count} reçue(s) ({string.Join(", ", arenas.Select(a => a.Name))}), reçue sous « {got?.Name} » : {(ok ? "RÉUSSI" : "ÉCHEC")}");
+        }
+        finally
+        {
+            foreach (var a in studio.State.Levels.Where(l => !levels.Contains(l)).ToList()) { string d = studio.LevelLibrary.FolderOf(a); studio.State.Levels.Remove(a); if (Directory.Exists(d)) Directory.Delete(d, true); }
+            studio.State.Survivals.RemoveAll(s => !survivals.Contains(s)); studio.SaveState();
         }
     }
 }

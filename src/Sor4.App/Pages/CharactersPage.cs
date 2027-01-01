@@ -32,7 +32,8 @@ public sealed partial class CharactersPage : UserControl, IRefreshable, IShotSte
 
     public CharactersPage() => Content = Ui.Scroll(_root);
 
-    public void Refresh() => _ = BuildAsync();
+    public void Refresh() => _building = BuildAsync();
+    private Task _building = Task.CompletedTask;
 
     /// <summary>Numéro de la construction en cours : deux ouvertures rapprochées ne doivent pas remplir la page deux fois.</summary>
     private int _turn;
@@ -142,24 +143,26 @@ public sealed partial class CharactersPage : UserControl, IRefreshable, IShotSte
         string name = CharacterLook.PreviewName(_index, shown.Folder);
         var loaded = await Task.Run(() => CharacterLook.ReadImage(studio.Game.DataDir, name));
         if (Source != src) return;                       // une autre tenue a été choisie pendant la lecture
-        _preview = loaded; _palette = null; _basePose = null; _zones = Array.Empty<Zone>(); _owner = null;
+        _preview = loaded; _palette = null; _basePose = null; _zones = Array.Empty<Zone>(); _owner = null; _shape = null;
         _before!.Source = _preview == null ? null : ToBitmap(_preview);
         var preview = _preview;
         // Raccourcis : carte des parties du personnage (relevée à la main pour chaque personnage du jeu). Autre tenue du
         // même personnage : mêmes dessins, autres couleurs, la carte est transposée depuis la tenue d'origine.
-        var model = PartModel.For(shown.Folder);
+        var model = PartModel.For(shown.Folder); RgbaImage? twin = null;
         if (model != null && preview != null && shown.Variant > 0 && !shown.IsPalette && !PartModel.HasOwnCard(shown.Folder)
             && _outfits.FirstOrDefault(o => o.Character == shown.Character && o.Variant == 0) is { } baseOutfit)
         {
             var basePreview = await Task.Run(() => CharacterLook.ReadImage(studio.Game.DataDir, CharacterLook.PreviewName(_index, baseOutfit.Folder)));
+            twin = basePreview;
             if (basePreview != null) { var m0 = model; model = await Task.Run(() => m0.Derive(basePreview, preview)); }
         }
         if (model != null && preview != null)
         {
             var index = _index; var original = preview; CharacterPalette? palette = null;
-            var (owner, zones) = await Task.Run(() =>
+            var (owner, zones, shape) = await Task.Run(() =>
             {
-                var parts = model.Classify(original);
+                var same = twin != null && model.IsDerived ? model.ClassifyTwin(original, twin) : null;
+                var parts = same?.Parts ?? model.Classify(original);
                 if (src.IsPalette && CharacterLook.ReadImage(studio.Game.DataDir, index.NamesUnder(src.Folder).First()) is { } lut && CharacterPalette.IsPalette(lut))
                 {
                     var names = index.NamesUnder(shown.Folder).OrderBy(n => n, StringComparer.Ordinal).ToList();
@@ -168,10 +171,10 @@ public sealed partial class CharactersPage : UserControl, IRefreshable, IShotSte
                     palette = new CharacterPalette(model, lut, poses);
                     preview = palette.Show(original);
                 }
-                return (parts, CharacterLook.ModelParts(model, preview, parts, palette == null ? null : original));
+                return (parts, CharacterLook.ModelParts(model, preview, parts, palette == null ? same?.Shape : original), same?.Shape);
             });
             if (Source != src) return;
-            _owner = owner; _zones = zones; _palette = palette; _preview = preview;
+            _owner = owner; _shape = shape; _zones = zones; _palette = palette; _preview = preview;
             if (palette != null) _basePose = original;
         }
         _model = model;
@@ -200,6 +203,8 @@ public sealed partial class CharactersPage : UserControl, IRefreshable, IShotSte
 
     private PartModel? _model;
     private int[]? _owner;
+    /// <summary>Dessin de la tenue d'origine, pour une tenue dont les parties en sont reprises.</summary>
+    private RgbaImage? _shape;
     private IReadOnlyList<Zone> _zones = Array.Empty<Zone>();
     /// <summary>Tenue à palette : sa palette, et la pose d'origine qu'elle repeint.</summary>
     private CharacterPalette? _palette;
@@ -318,7 +323,18 @@ public sealed partial class CharactersPage : UserControl, IRefreshable, IShotSte
         if (_preview == null) { _before!.Source = _after!.Source = null; return; }
         _before!.Source = ToBitmap(_current == null ? _preview : CharacterLook.Highlight(_preview, _current.Zone, _current.Zone.Model != null ? _owner : null));
         _after!.Source = ToBitmap(rules.Count == 0 ? _preview
-            : _palette != null && _basePose != null ? CharacterPalette.Apply(_basePose, _palette.Recolor(rules)) : CharacterLook.Recolor(_preview, rules));
+            : _palette != null && _basePose != null ? CharacterPalette.Apply(_basePose, _palette.Recolor(rules)) : RecolorShown(_preview, rules));
+    }
+
+    private RgbaImage RecolorShown(RgbaImage image, IReadOnlyList<RecolorRule> rules) =>
+        _shape != null && _owner != null ? CharacterLook.Recolor(image, rules, _owner, _shape) : CharacterLook.Recolor(image, rules);
+
+    /// <summary>Images de la tenue d'origine pour une tenue 2 à 4 dont les parties en sont reprises ; null sinon.</summary>
+    private Func<string, RgbaImage?>? TwinsOf(Outfit? outfit)
+    {
+        if (_shape == null || outfit == null || BaseOutfit(outfit) is not { } b || b.Folder == outfit.Folder) return null;
+        var twins = new Lazy<TwinImages>(() => new TwinImages(Services.Studio!.Game.DataDir, b.Folder));
+        return n => twins.Value.Read(n.StartsWith(outfit.Folder + "/", StringComparison.Ordinal) ? n[(outfit.Folder.Length + 1)..] : n);
     }
 
     private void BuildPartsPanel()
@@ -373,14 +389,14 @@ public sealed partial class CharactersPage : UserControl, IRefreshable, IShotSte
         string dir = WorkDir(src);
         string name = $"Tenue perso – {src.Character}, {OutfitName(dst.Label)}";
         if (!ConfirmReplace(name)) return;
-        string? summary = null; var palette = _palette;
+        string? summary = null; var palette = _palette; var twins = TwinsOf(src);
         if (src.IsPalette && palette == null) { MainWindow.ShowInfo("La palette de cette tenue n'a pas pu être lue. Choisissez une autre tenue de ce personnage."); return; }
         bool ok = await MainWindow.Instance.RunBusy("Création de la tenue… (les images sont recoloriées une à une)", p => Task.Run(() =>
         {
             string origin = EnsureExport(src, dir, p);
             string colors = Path.Combine(dir, "couleurs");
             if (Directory.Exists(colors)) Directory.Delete(colors, true);
-            CharacterLook.RecolorFolder(origin, colors, rules, p, palette == null ? null : _ => palette.Recolor(rules));
+            CharacterLook.RecolorFolder(origin, colors, rules, p, palette == null ? null : _ => palette.Recolor(rules), twins);
             summary = Install(colors, dst, name, p);
         }), "🎨");
         if (ok) Done(summary!);

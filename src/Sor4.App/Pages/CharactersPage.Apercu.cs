@@ -234,6 +234,8 @@ public sealed partial class CharactersPage
         var studio = Services.Studio!;
         if (action == "controle") { ShotDamaged(); return; }
         if (action == "partage") { await ShareBox.ShotAsync(studio); return; }
+        if (action == "partage-survie") { await ShareBox.ShotSurvivalAsync(studio); return; }
+        if (action.StartsWith("couleurs-")) { await ShotColorsAsync(studio, action["couleurs-".Length..]); return; }
         if (action == "maj")
         {
             var before = studio.State.Characters.Select(c => (c.Id, c.Name)).ToList(); var game = studio.State.Settings.Characters.Select(c => c.Name).ToList();
@@ -243,5 +245,31 @@ public sealed partial class CharactersPage
         }
         else if (action.StartsWith("apercu-") && int.TryParse(action["apercu-".Length..], out int i) && i < studio.State.Characters.Count)
         { var c = studio.State.Characters[i]; await PreviewWindow.SaveAsync(c.Name, () => CreatedPreview(studio, c), MainWindow.ShotDir!); }
+    }
+
+    /// <summary>Essai du bouton « Modifier les couleurs » : créer, rouvrir, changer, rouvrir, supprimer. <paramref name="folder"/> : fin du dossier de la tenue.</summary>
+    private async Task ShotColorsAsync(Sor4.Core.ModStudio studio, string folder)
+    {
+        const string name = "Essai couleurs";
+        NewCharacter? Made() => studio.State.Characters.FirstOrDefault(c => c.Name == name);
+        string Parts() => string.Join(", ", _parts.Select(p => $"{p.Zone.Model?.Parts[p.Zone.Part].Key ?? "zone"} {ColorMath.ToHex(p.Color)}"));
+        if (Made() != null) { Services.Log("Essai couleurs : un personnage de ce nom existe déjà, rien n'est fait."); return; }
+        try
+        {
+            var outfit = _outfits.First(o => o.Folder.EndsWith("/" + folder));
+            _character!.SelectedItem = outfit.Character;
+            foreach (ComboBoxItem item in _target!.Items) if (item.Tag is Outfit o && o.Folder == outfit.Folder) { _target.SelectedItem = item; break; }
+            await LoadPreviewAsync();
+            foreach (var (zone, hue) in _zones.Where(z => z.Pixels > 0).Take(2).Zip(new[] { 120.0, 280.0 })) _parts.Add(new Part { Zone = zone.Rule, Color = new Hsv(hue, .7, .7) });
+            UpdateAfter(); _newName!.Text = name; string chosen = Parts();
+            await CreateCharacterAsync(); await _building;
+            await RecolorCreatedAsync(Made()!); string first = Parts();
+            _parts[0].Color = new Hsv(30, .8, .8); UpdateAfter(); string changed = Parts();
+            await CreateCharacterAsync(); await _building;
+            await RecolorCreatedAsync(Made()!); string second = Parts();
+            Services.Log($"Essai couleurs {folder} : choisies [{chosen}] ; rouvertes [{first}] ; changées [{changed}] ; rouvertes [{second}] ; " +
+                         (chosen.Length > 0 && chosen == first && changed == second && changed != chosen ? "RÉUSSI" : "ÉCHEC"));
+        }
+        finally { if (Made() is { } c) await Task.Run(() => studio.DeleteCharacter(c.Id)); }
     }
 }

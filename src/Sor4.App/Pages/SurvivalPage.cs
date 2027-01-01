@@ -65,7 +65,7 @@ public sealed partial class SurvivalPage : UserControl, IRefreshable
             if (sv.Arenas.Count > 0) t.Text += $"  ·  🗺️ {sv.Arenas.Count} arène(s)";
             var b = Ui.Button("✏️ Modifier", (_, _) => { _edit = sv.Clone(); _editOriginal = sv.Name; _arena = null; Build(); });
             AutomationProperties.SetName(b, "Modifier " + sv.Name);
-            list.Children.Add(Ui.Row(t, b));
+            list.Children.Add(Ui.Row(t, b, ShareBox.For(sv)));
         }
         UIElement New(string kind, string label) => Ui.Button(label, (_, _) =>
         {
@@ -75,7 +75,7 @@ public sealed partial class SurvivalPage : UserControl, IRefreshable
         });
         _root.Children.Add(Ui.Card(Ui.Stack(
             Ui.Sub("📚 Mes survies"),
-            Ui.Muted("Partez d'un modèle, puis retouchez-le."),
+            Ui.Muted("Partez d'un modèle, puis retouchez-le. « 📤 Partager » met la survie et ses arènes dans un seul fichier."),
             list,
             Ui.Row(New("detente", "🙂 Détente"), New("marathon", "🏃 Marathon"), New("boss", "👑 Boss"), New("brutale", "💀 Brutale"), New("", "➕ Vide (comme l'origine)"))), Ui.Res("Orange")));
 

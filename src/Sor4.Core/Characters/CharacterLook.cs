@@ -76,6 +76,8 @@ public static class CharacterLook
         foreach (var folder in index.SpriteFolders())
         {
             if (!folder.Contains("/playables/", StringComparison.Ordinal)) continue;
+            // Images d'un personnage créé : même nom de dossier que sa tenue de départ, mais ce n'est pas une tenue du jeu.
+            if (folder.Contains($"/{NewCharacterBuilder.Folder}/", StringComparison.Ordinal)) continue;
             string leaf = folder[(folder.LastIndexOf('/') + 1)..];          // sprsor4axel_b
             if (!leaf.StartsWith("spr", StringComparison.Ordinal)) continue;
             string body = leaf[3..];
@@ -200,6 +202,14 @@ public static class CharacterLook
             }
         }
         return new RgbaImage(src.Width, src.Height, px, premultiplied: false);
+    }
+
+    /// <summary>Recoloration d'une image d'une autre tenue, parties reprises du même dessin dans la tenue d'origine (<paramref name="twin"/>).</summary>
+    public static RgbaImage RecolorTwin(RgbaImage image, IReadOnlyList<RecolorRule> rules, RgbaImage? twin)
+    {
+        var model = rules.FirstOrDefault(r => r.Model != null)?.Model;
+        if (model is not { IsDerived: true }) return Recolor(image, rules);
+        return ((twin != null ? model.ClassifyTwin(image, twin) : null) ?? model.ClassifyBlack(image)) is { } t ? Recolor(image, rules, t.Parts, t.Shape) : Recolor(image, rules);
     }
 
     /// <summary>Partie devenue presque noire dans une autre tenue : son relief n'existe plus que sur le dessin d'origine.</summary>
@@ -564,9 +574,8 @@ public static class CharacterLook
     public static RecolorRule WithColor(RecolorRule zone, Hsv chosen) => zone with { ToHue = chosen.H, Target = chosen };
 
     /// <summary>Recolorie tous les PNG d'un dossier (sous-dossiers compris) vers un autre dossier.</summary>
-    public static int RecolorFolder(string srcDir, string destDir, IReadOnlyList<RecolorRule> rules, IProgress<double>? progress = null, Func<RgbaImage, RgbaImage>? paint = null)
+    public static int RecolorFolder(string srcDir, string destDir, IReadOnlyList<RecolorRule> rules, IProgress<double>? progress = null, Func<RgbaImage, RgbaImage>? paint = null, Func<string, RgbaImage?>? twin = null)
     {
-        paint ??= i => Recolor(i, rules);
         var files = Directory.GetFiles(srcDir, "*.png", SearchOption.AllDirectories);
         int done = 0;
         // Les parties nommées découpent chaque image : travail réparti sur les cœurs du processeur.
@@ -574,10 +583,12 @@ public static class CharacterLook
         {
             string dest = Path.Combine(destDir, Path.GetRelativePath(srcDir, f));
             Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-            File.WriteAllBytes(dest, TextureCodec.EncodePng(paint(TextureCodec.DecodePng(File.ReadAllBytes(f)))));
+            File.WriteAllBytes(dest, TextureCodec.EncodePng(Paint(f, TextureCodec.DecodePng(File.ReadAllBytes(f)))));
             int n = Interlocked.Increment(ref done); progress?.Report(n / (double)files.Length);
         });
         return done;
+        RgbaImage Paint(string f, RgbaImage i) => paint != null ? paint(i)
+            : RecolorTwin(i, rules, twin?.Invoke(Path.ChangeExtension(Path.GetRelativePath(srcDir, f), null).Replace('\\', '/')));
     }
 
     /// <summary>Teinte dominante (0-360) des pixels colorés d'une image, pour proposer la couleur à remplacer.</summary>

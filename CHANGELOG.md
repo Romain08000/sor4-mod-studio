@@ -5,6 +5,25 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [1.7.0] - 2027-01-01
+
+### Ajouté
+- 👊 **Ennemis réglables dans l'éditeur de carte** : cliquez sur une zone de combat pour choisir ses ennemis, leur nombre, leur côté et leur rythme d'arrivée.
+- 📋 **Copier un élément dans une autre zone**, ou dans toutes les autres, avec son type et son contenu.
+- 📤 **Partager une survie complète** : ses réglages et ses arènes partent dans un seul fichier. La 1.7.0 est nécessaire pour l'ouvrir ; les autres partages restent lisibles par les versions précédentes.
+
+### Modifié
+- 🎨 **Couleurs des tenues 2 à 4** : elles reprennent les parties de la tenue d'origine. La ceinture de Floyd, les bandages noirs de Cherry, le gilet et le pantalon d'Axel et le bandeau de Shiva (SOR2) se recolorent.
+- 🗑️ Éditeur : « Sac poubelle » s'appelle maintenant « Poubelle en métal », et « Poubelle » « Poubelle de rue », comme leur dessin.
+
+### Corrigé
+- 🎨 « Modifier les couleurs » est proposé aussi pour les personnages en plus créés sans photo, avec les couleurs déjà choisies. Ceux créés avant la 1.7.0 repartent des couleurs de leur tenue.
+- Un personnage créé n'apparaît plus comme une tenue du jeu dans la liste, ce qui pouvait fausser le choix de la tenue.
+- 🕶️ Les verres de lunettes ne prennent plus la couleur des cheveux sur un crâne rasé.
+- 🙂 La tête est mieux dessinée sur les 23 images où le personnage se penche. Le logiciel propose de mettre à jour les personnages déjà créés.
+- 💙 Corps de Blaze : cheveux et veste ne se mélangent plus sur les images à l'éclairage bleu.
+- ⭐ L'aperçu « Attaque étoile » ne paraît plus vide.
+
 ## [1.6.0] - 2027-01-01
 
 ### Ajouté

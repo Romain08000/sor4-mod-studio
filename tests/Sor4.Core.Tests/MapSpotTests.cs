@@ -16,6 +16,20 @@ public class MapSpotTests
     }
 
     [Fact]
+    public void Un_element_se_copie_dans_une_autre_zone()
+    {
+        var s = new NewMapSpec { WidthPx = 9000 }; for (int i = 0; i < 2; i++) s.Stops.Add(new MapStop { Crates = 0, GroundItems = 0 }); NewMapBuilder.Spread(s);
+        var (a, b) = (s.Stops[0], s.Stops[1]); var (x, y) = new MapSpot { X = .3, Depth = .7 }.ToGame(s, a);
+        string kind = NewMapBuilder.CrateKinds[1].Path, item = NewMapBuilder.LootItems[2].Path;
+        Assert.Null(MapItems.AddCrate(s, a, kind, item, x, y)); Assert.Null(MapItems.Copy(s, a, MapItemType.Crate, 0, b));
+        var got = Assert.Single(b.CrateSpots!); Assert.Equal((kind, item), (got.Kind, got.Item)); Assert.Equal(.3, got.X, 3); Assert.Equal(.7, got.Depth, 3); Assert.Equal(1, a.Crates);
+        Assert.Null(MapItems.Copy(s, a, MapItemType.Crate, 0, a)); Assert.Equal(2, a.Crates); Assert.NotEqual(a.CrateSpots![0].X, a.CrateSpots[1].X, 3);
+        // Une zone n'a qu'une sorte de piège, et un seul événement.
+        MapItems.AddTrap(s, a, MapEffects.TrapKinds[1].Value, x, y); MapItems.AddTrap(s, b, MapEffects.TrapKinds[2].Value, x, y); Assert.NotNull(MapItems.Copy(s, a, MapItemType.Trap, 0, b));
+        a.Event = StopEvent.Gate; a.EventSpot = new MapSpot { X = .2 }; Assert.Null(MapItems.CopyEvent(a, b)); Assert.Equal(.2, b.EventSpot!.X); Assert.NotSame(a.EventSpot, b.EventSpot); Assert.NotNull(MapItems.CopyEvent(a, b));
+    }
+
+    [Fact]
     public void AllerRetourEtBornes()
     {
         var s = Spec(); var st = s.Stops[0];

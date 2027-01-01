@@ -52,7 +52,7 @@ public sealed partial class PhotoCharacter
     public const string BodyOutfit = "animatedsprites/sor4/playables/sprsor4axel", BlazeOutfit = "animatedsprites/sor4/playables/sprsor4blaze", AdamOutfit = "animatedsprites/sor4/playables/sprsor4adam", CherryOutfit = "animatedsprites/sor4/playables/sprsor4cherry", FloydOutfit = "animatedsprites/sor4/playables/sprsor4floyd", ShivaOutfit = "animatedsprites/sor4/playables/sprsor4shiva_playable";
     public const int HeadSize = 768;
     /// <summary>À augmenter quand le dessin des personnages change : le logiciel propose alors de refaire ceux déjà créés.</summary>
-    public const int DrawingRevision = 2;
+    public const int DrawingRevision = 3;
     private const int Margin = 80;
 
     internal sealed class Mark
@@ -75,6 +75,8 @@ public sealed partial class PhotoCharacter
         [JsonPropertyName("centre")] public double[]? Middle { get; set; }
         /// <summary>Éclairage bleu : veste et cheveux gardent la teinte du jeu.</summary>
         [JsonPropertyName("froid")] public bool Cold { get; set; }
+        /// <summary>Contour de la chevelure, sur une image bleue où elle se confond avec la veste.</summary>
+        [JsonPropertyName("meche")] public double[][]? HairZone { get; set; }
         /// <summary>Image sans couleurs propres : traits noirs, ou éclair d'une seule teinte.</summary>
         [JsonPropertyName("trait")] public bool Line { get; set; }
         /// <summary>Un bras ou l'épaule passe devant la tête.</summary>
@@ -114,7 +116,8 @@ public sealed partial class PhotoCharacter
     public PhotoCharacter(PhotoColors colors, IReadOnlyDictionary<HeadView, RgbaImage> heads, IReadOnlyDictionary<HeadView, (double, double, double, double)>? marks = null)
     {
         foreach (var v in Enum.GetValues<HeadView>()) if (!heads.ContainsKey(v)) throw new ArgumentException($"Il manque une vue de la tête ({v}).");
-        _c = colors; _heads = heads; _marks = marks ?? HeadMarks;
+        _c = colors; _marks = marks ?? HeadMarks;
+        _heads = new Dictionary<HeadView, RgbaImage>(heads) { [HeadView.Down] = HeadBow.Lower(heads[HeadView.Down], _marks[HeadView.Down]) };
     }
 
     /// <summary>Menton sur une image du corps d'Axel ; null si la tête est cachée ou l'image inconnue.</summary>

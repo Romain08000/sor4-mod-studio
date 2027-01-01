@@ -5,6 +5,7 @@ using Sor4.Core.Characters;
 using Sor4.Core.Formats;
 using Sor4.Core.Levels;
 using Sor4.Core.Story;
+using Sor4.Core.Survival;
 using Sor4.Core.Textures;
 
 namespace Sor4.Core;
@@ -12,16 +13,18 @@ namespace Sor4.Core;
 /// <summary>Contenu d'un fichier de partage : un personnage, ou des niveaux avec éventuellement l'histoire qui les enchaîne.</summary>
 public sealed class SharePack
 {
-    public const int CurrentFormat = 1;
-    public int Format { get; set; } = CurrentFormat;
+    /// <summary>2 = avec une survie (1.7.0). Les autres partages restent au format 1, que les versions 1.3.0 et suivantes savent ouvrir.</summary>
+    public const int CurrentFormat = 2;
+    public int Format { get; set; } = 1;
     public string AppVersion { get; set; } = "";
     public NewCharacter? Character { get; set; }
     public PhotoColors? Colors { get; set; }
     public List<CustomLevel> Levels { get; set; } = new();
     public CustomStory? Story { get; set; }
+    public CustomSurvival? Survival { get; set; }
 }
 
-public sealed record ShareReport(IReadOnlyList<CustomLevel> Levels, CustomStory? Story);
+public sealed record ShareReport(IReadOnlyList<CustomLevel> Levels, CustomStory? Story, CustomSurvival? Survival = null);
 
 /// <summary>
 /// Partage dans un seul fichier. Un personnage part avec ses têtes dessinées, ses couleurs et ses réglages : ses images,
@@ -75,12 +78,21 @@ public static class ShareFile
         var used = story.Chapters.SelectMany(c => c).ToHashSet(); return all.Where(l => l.StagePaths().Any(used.Contains)).ToList();
     }
 
-    private static void ExportLevels(IReadOnlyList<CustomLevel> levels, CustomStory? story, LevelLibrary lib, string file, string appVersion, Func<RgbaImage, byte[]>? jpeg)
+    public static IReadOnlyList<CustomLevel> ArenasOf(CustomSurvival survival, IEnumerable<CustomLevel> all) => all.Where(l => l.IsArena && survival.Arenas.Contains(l.Id)).ToList();
+
+    /// <summary>La survie part avec ses réglages et toutes les arènes créées qu'elle utilise.</summary>
+    public static int ExportSurvival(CustomSurvival survival, IEnumerable<CustomLevel> all, LevelLibrary lib, string file, string appVersion, Func<RgbaImage, byte[]>? jpeg = null)
+    {
+        var levels = ArenasOf(survival, all); var c = survival.Clone(); c.Arenas = levels.Select(l => l.Id).ToList();
+        ExportLevels(levels, null, lib, file, appVersion, jpeg, c); return levels.Count;
+    }
+
+    private static void ExportLevels(IReadOnlyList<CustomLevel> levels, CustomStory? story, LevelLibrary lib, string file, string appVersion, Func<RgbaImage, byte[]>? jpeg, CustomSurvival? survival = null)
     {
         if (levels.FirstOrDefault(l => l.Map is { GameArt: true, Source: NewMapSpec.SourceImage }) is { } game) throw new InvalidDataException($"La carte du niveau « {game.Name} » est faite de décors du jeu : elle ne peut pas être partagée. Donnez-lui une autre image, puis recommencez.");
         foreach (var lv in levels.Where(l => l.Map != null))
             if (!File.Exists(Path.Combine(lib.FolderOf(lv), LevelLibrary.ImageFile))) throw new InvalidDataException($"L'image du niveau « {lv.Name} » est introuvable.");
-        var pack = new SharePack { AppVersion = appVersion, Story = story?.Clone(), Levels = levels.Select(l => { var c = l.Clone(); c.FolderName = null; return c; }).ToList() };
+        var pack = new SharePack { Format = survival == null ? 1 : 2, AppVersion = appVersion, Story = story?.Clone(), Survival = survival, Levels = levels.Select(l => { var c = l.Clone(); c.FolderName = null; return c; }).ToList() };
         Write(file, pack, zip =>
         {
             // Image réencodée : ce qu'un appareil photo ou un logiciel aurait noté dans le fichier (lieu, auteur) ne part pas.
@@ -118,7 +130,7 @@ public static class ShareFile
         using var zip = ZipFile.OpenRead(file);
         var pack = JsonSerializer.Deserialize<SharePack>(Bytes(zip, Entry, MaxJson, "Ce fichier n'est pas un partage de SOR4 Mod Studio."), Json) ?? throw new InvalidDataException("Fichier de partage vide.");
         if (pack.Format > SharePack.CurrentFormat) throw new InvalidDataException($"Ce partage vient d'une version plus récente ({pack.AppVersion}). Mettez d'abord le logiciel à jour.");
-        if (pack.Character == null && pack.Levels.Count == 0 && pack.Story == null) throw new InvalidDataException("Fichier de partage vide.");
+        if (pack.Character == null && pack.Levels.Count == 0 && pack.Story == null && pack.Survival == null) throw new InvalidDataException("Fichier de partage vide.");
         if (pack.Levels.Count > MaxLevels) throw new InvalidDataException($"Au plus {MaxLevels} niveaux par fichier.");
         return pack;
     });
@@ -153,9 +165,11 @@ public static class ShareFile
     /// <summary>Ajoute les niveaux et l'histoire du fichier. Tout ou rien : en cas d'échec, les dossiers déjà créés sont effacés.</summary>
     public static ShareReport ImportLevels(StudioState state, LevelLibrary lib, string file, Bigfile bf) => Guard(() =>
     {
-        var pack = Read(file); if (pack.Levels.Count == 0 && pack.Story == null) throw new InvalidDataException("Ce fichier ne contient ni niveau ni histoire.");
+        var pack = Read(file); if (pack.Levels.Count == 0 && pack.Story == null && pack.Survival == null) throw new InvalidDataException("Ce fichier ne contient ni niveau, ni histoire, ni survie.");
         foreach (var lv in pack.Levels) Check(lv, bf);
         if (pack.Levels.Select(l => l.Id).Distinct().Count() != pack.Levels.Count) throw new InvalidDataException("Deux niveaux du fichier portent le même identifiant.");
+
+        if (pack.Survival is { } checkedSurvival) Check(checkedSurvival, pack.Levels, bf);
 
         // Nouveaux identifiants : un niveau reçu ne remplace jamais un des vôtres, même s'il en est une copie.
         var paths = new Dictionary<string, string>(); var entries = new Dictionary<CustomLevel, string>(); var names = state.Levels.Select(l => l.Name).ToHashSet();
@@ -171,6 +185,13 @@ public static class ShareFile
             st.Name = FreeName(st.Name, "Histoire reçue", state.Stories.Select(s => s.Name).ToHashSet());
             st.Chapters = st.Chapters.Select(c => c.Select(p => paths.TryGetValue(p, out var mine) ? mine
                 : bf.Find(LevelBuilder.LevelType, p) != null ? p : throw new InvalidDataException("L'histoire utilise un niveau absent de votre jeu (peut-être celui d'un mod) : " + p)).ToList()).ToList();
+        }
+
+        if (pack.Survival is { } sv)
+        {
+            var mine = entries.ToDictionary(e => e.Value, e => e.Key.Id);
+            sv.Arenas = sv.Arenas.Select(id => mine[id]).ToList();
+            sv.Name = FreeName(sv.Name, "Survie reçue", state.Survivals.Select(s => s.Name).ToHashSet());
         }
 
         var made = new List<string>();
@@ -189,9 +210,25 @@ public static class ShareFile
             foreach (var dir in made) try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* dossier occupé */ }
             throw;
         }
-        state.Levels.AddRange(pack.Levels); if (pack.Story != null) state.Stories.Add(pack.Story);
-        return new ShareReport(pack.Levels, pack.Story);
+        state.Levels.AddRange(pack.Levels); if (pack.Story != null) state.Stories.Add(pack.Story); if (pack.Survival != null) state.Survivals.Add(pack.Survival);
+        return new ShareReport(pack.Levels, pack.Story, pack.Survival);
     });
+
+    /// <summary>Réglages ramenés dans les limites de la page Survie ; arènes toutes présentes, et pas plus par lieu que le jeu n'en accepte.</summary>
+    private static void Check(CustomSurvival c, IReadOnlyList<CustomLevel> levels, Bigfile bf)
+    {
+        if (c.Arenas.Distinct().Count() != c.Arenas.Count || c.Arenas.Any(id => !levels.Any(l => l.Id == id && l.IsArena))) throw new InvalidDataException("Une arène de cette survie manque dans le fichier.");
+        if (SurvivalConfig.HealingItems.All(h => h.Path != c.HealingItem)) throw new InvalidDataException("Le soin de cette survie est inconnu de cette version du logiciel.");
+        if (!double.IsFinite(c.PauseSeconds)) throw new InvalidDataException("Les réglages de la survie sont illisibles.");
+        c.StartPercent = Math.Clamp(c.StartPercent, 25, 400); c.GrowthPercent = Math.Clamp(c.GrowthPercent, 25, 400); c.MaxPercent = Math.Clamp(c.MaxPercent, 25, 400);
+        c.BossLevelPercent = Math.Clamp(c.BossLevelPercent, 0, 100); c.StarsPerLevel = Math.Clamp(c.StarsPerLevel, 0, 5);
+        c.PauseSeconds = Math.Clamp(c.PauseSeconds, .5, 10); c.WeaponPercent = Math.Clamp(c.WeaponPercent, 0, 100);
+        foreach (var b in SurvivalConfig.Biomes(bf))
+        {
+            int n = levels.Count(l => l.Map?.Arena == b.Key && c.Arenas.Contains(l.Id)); if (n == 0) continue;
+            if ((c.ArenasOnly ? 0 : b.Levels) + n > SurvivalConfig.MaxArenasPerBiome) throw new InvalidDataException($"Trop d'arènes dans le lieu « {b.Label} » : le jeu en accepte {SurvivalConfig.MaxArenasPerBiome} au plus.");
+        }
+    }
 
     internal static void Check(CustomLevel lv, Bigfile bf)
     {

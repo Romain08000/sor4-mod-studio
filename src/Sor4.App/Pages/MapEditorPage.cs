@@ -105,7 +105,7 @@ public sealed class MapEditorPage : UserControl, IRefreshable
         while (true)
         {
             var edited = image;
-            if (!VisualLevelEditor.Open(spec, ref edited, Label, "Éditeur de carte : " + lv.Name)) return;
+            if (!VisualLevelEditor.Open(spec, ref edited, Label, "Éditeur de carte : " + lv.Name, kinds)) return;
             if (!ReferenceEquals(edited, image) && spec.Source == NewMapSpec.SourceDrawn) { spec.Source = NewMapSpec.SourceImage; spec.GameArt = false; }
             image = edited;
             if (spec.Source == NewMapSpec.SourceDrawn) image = MapImage.Generate(spec.WidthPx, spec.HeightPx, spec.FloorBottomPx, spec.FloorTopPx);   // le sol a pu bouger

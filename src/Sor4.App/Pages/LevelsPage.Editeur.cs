@@ -263,7 +263,7 @@ public sealed partial class LevelsPage
         var visual = Ui.Button("🖱️ Éditeur visuel : placer étapes, objets, pièges et flammes sur la carte", (_, _) =>
         {
             var edited = img;
-            if (VisualLevelEditor.Open(spec, ref edited, EnemyLabel))
+            if (VisualLevelEditor.Open(spec, ref edited, EnemyLabel, kinds: _kinds))
             {
                 if (!ReferenceEquals(edited, img))
                 {
@@ -329,7 +329,7 @@ public sealed partial class LevelsPage
         return card;
     }
 
-    private static readonly (SpawnRhythm Value, string Label)[] Rhythms =
+    internal static readonly (SpawnRhythm Value, string Label)[] Rhythms =
     {
         (SpawnRhythm.Groups, "👥 Par groupes"),
         (SpawnRhythm.Steady, "⏱️ Un par un"),
@@ -350,7 +350,7 @@ public sealed partial class LevelsPage
         (CrateLoot.Nothing, "∅ Rien"),
     };
 
-    private static readonly (SpawnSide Value, string Label)[] Sides =
+    internal static readonly (SpawnSide Value, string Label)[] Sides =
     {
         (SpawnSide.Both, "↔️ Des deux côtés"),
         (SpawnSide.Left, "⬅️ Par la gauche"),
@@ -362,16 +362,19 @@ public sealed partial class LevelsPage
         LevelBuilder.Bosses.Where(b => b.Path == path).Select(b => "👑 " + b.Label).FirstOrDefault()
         ?? _kinds.FirstOrDefault(k => k.Path == path)?.Label ?? path[(path.LastIndexOf('/') + 1)..];
 
-    private ComboBox EnemyCombo(string selected, string name)
+    private ComboBox EnemyCombo(string selected, string name) => EnemyCombo(_kinds, selected, name);
+
+    /// <summary>Liste des ennemis et des boss, la même dans la page Niveaux et dans l'éditeur de carte.</summary>
+    internal static ComboBox EnemyCombo(IReadOnlyList<EnemyKind> kinds, string selected, string name)
     {
         var combo = new ComboBox { Width = 230, Name = name };
         void Group(string title) => combo.Items.Add(new ComboBoxItem { Content = "— " + title + " —", IsEnabled = false, FontWeight = FontWeights.Bold });
         Group("Ennemis de SOR4");
-        foreach (var k in _kinds.Where(k => k.Group == "SOR4")) combo.Items.Add(new ComboBoxItem { Content = k.Label, Tag = k.Path });
+        foreach (var k in kinds.Where(k => k.Group == "SOR4")) combo.Items.Add(new ComboBoxItem { Content = k.Label, Tag = k.Path });
         Group("👑 Boss");
         foreach (var b in LevelBuilder.Bosses) combo.Items.Add(new ComboBoxItem { Content = "👑 " + b.Label, Tag = b.Path });
         Group("Ennemis rétro (SOR1 à SOR3)");
-        foreach (var k in _kinds.Where(k => k.Group != "SOR4")) combo.Items.Add(new ComboBoxItem { Content = k.Label, Tag = k.Path });
+        foreach (var k in kinds.Where(k => k.Group != "SOR4")) combo.Items.Add(new ComboBoxItem { Content = k.Label, Tag = k.Path });
         combo.SelectedItem = combo.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string?)x.Tag == selected);
         return combo;
     }

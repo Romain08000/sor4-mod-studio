@@ -279,7 +279,11 @@ public partial class MainWindow : Window
         else ThemedDialog.Show(text, DialogKind.Warning);
     }
 
-    public static void ShowInfo(string text) => ThemedDialog.Show(text, DialogKind.Info);
+    public static void ShowInfo(string text)
+    {
+        if (ShotDir != null) Services.Log("Information : " + text);
+        else ThemedDialog.Show(text, DialogKind.Info);
+    }
 
     public static bool Confirm(string text) => ThemedDialog.Ask(text);
 

@@ -19,8 +19,17 @@ public sealed partial class CharactersPage
     private CheckBox? _newWeapons;
     private TextBlock? _newFrom, _newHealthText, _newDamageText, _newNameText;
 
+    /// <summary>Personnage de l'étape ④ dont on change les couleurs (null : création).</summary>
+    private NewCharacter? _recolored;
+    private Button? _newCreate, _newCancel;
+    private TextBlock? _newEditing;
+
     private UIElement NewCharacterCard()
     {
+        _recolored = null;
+        _newEditing = Ui.Text("", 14, FontWeights.Bold); _newEditing.Visibility = Visibility.Collapsed;
+        _newCreate = Ui.Button(CreateLabel, async (_, _) => await CreateCharacterAsync(), big: true);
+        _newCancel = Ui.Button("↩️ Laisser comme avant", (_, _) => EndRecolor()); _newCancel.Visibility = Visibility.Collapsed;
         _newName = new TextBox { Width = 260, MaxLength = 24, FontSize = 15 };
         AutomationProperties.SetName(_newName, "Nom du nouveau personnage");
         _newHealth = HSlider(NewCharacter.MinHealth, NewCharacter.MaxHealth, 100); _newHealth.IsSnapToTickEnabled = true; _newHealth.TickFrequency = 5;
@@ -35,11 +44,44 @@ public sealed partial class CharactersPage
             Ui.Muted("Il s'ajoute à droite de la rangée de Shiva, à la sélection du personnage. Celui dont il part ne change pas. " +
                      "Il reprend ses coups et ses animations, avec la tenue choisie en ①, les couleurs choisies en ②, et son propre nom. " +
                      $"{NewCharactersTweak.Max} personnages en plus dans le jeu au maximum."),
-            _newFrom,
+            _newEditing, _newFrom,
             Ui.Row(Label("Nom"), _newName), _newNameText,
             _newHealthText, _newHealth, _newDamageText, _newDamage, _newWeapons,
-            Ui.Row(Ui.Button("🌟 Créer ce personnage", async (_, _) => await CreateCharacterAsync(), big: true)),
+            Ui.Row(_newCreate, _newCancel),
             CreatedCharacters()), Ui.Res("Violet"));
+    }
+
+    private const string CreateLabel = "🌟 Créer ce personnage";
+
+    /// <summary>Reprend un personnage de l'étape ④ : sa tenue revient en ①, ses couleurs en ②, ses réglages en ④.</summary>
+    private async Task RecolorCreatedAsync(NewCharacter c)
+    {
+        string dir = Services.Studio!.CharacterDir(c.Id); ColorSave? save = null;
+        try { if (ColorSave.Exists(dir)) save = ColorSave.Read(dir); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { Services.Log("Couleurs du personnage : " + ex); }
+        var outfit = _outfits.FirstOrDefault(o => o.Folder == save?.Outfit) ?? _outfits.FirstOrDefault(o => o.Folder == c.Outfit);
+        if (outfit == null) { MainWindow.ShowWarning("La tenue de départ de ce personnage n'est plus dans le jeu."); return; }
+        _character!.SelectedItem = outfit.Character;
+        foreach (ComboBoxItem item in _target!.Items) if (item.Tag is Outfit o && o.Folder == outfit.Folder) { _target.SelectedItem = item; break; }
+        await LoadPreviewAsync();
+        if (Target?.Folder != outfit.Folder) return;      // une autre tenue a été choisie pendant la lecture
+        int lost = 0;
+        foreach (var choice in save?.Choices ?? new())
+            if (choice.Zone(_zones) is { } zone) _parts.Add(new Part { Zone = zone, Color = choice.Chosen }); else lost++;
+        _recolored = c;
+        _newName!.Text = c.Name; _newHealth!.Value = c.Health; _newDamage!.Value = c.Damage * 100; _newWeapons!.IsChecked = c.CanPickupWeapons;
+        _newEditing!.Text = $"🎨 Vous modifiez « {c.Name} ». Changez ses couleurs en ②, puis enregistrez ici."; _newEditing.Visibility = Visibility.Visible;
+        _newCreate!.Content = $"💾 Enregistrer {c.Name}"; _newCancel!.Visibility = Visibility.Visible;
+        if (_parts.Count > 0) Select(_parts[^1]); else UpdateAfter();
+        _before!.BringIntoView();
+        if (save == null) MainWindow.ShowInfo($"« {c.Name} » a été créé avant que le logiciel retienne les couleurs choisies.\n\nVous repartez donc des couleurs d'origine de la tenue. Les prochaines seront retenues.");
+        else if (lost > 0) MainWindow.ShowInfo($"{lost} partie(s) recolorée(s) n'ont pas été retrouvées sur cette tenue : choisissez-les de nouveau.");
+    }
+
+    private void EndRecolor()
+    {
+        _recolored = null; _newEditing!.Visibility = _newCancel!.Visibility = Visibility.Collapsed; _newCreate!.Content = CreateLabel;
+        _newName!.Text = ""; _parts.Clear(); _current = null; SyncNewCharacter(); UpdateAfter();
     }
 
     private void NewTexts()
@@ -70,38 +112,52 @@ public sealed partial class CharactersPage
         if (!_sources.TryGetValue(b.Folder, out var source)) { MainWindow.ShowInfo("Ce personnage ne peut pas servir de départ. Choisissez-en un autre en ①."); return; }
         string game = NewCharacter.GameName(_newName!.Text);
         if (game.Length == 0) { MainWindow.ShowInfo("Donnez d'abord un nom à votre personnage (lettres ou chiffres)."); return; }
-        var old = studio.State.Characters.FirstOrDefault(c => NewCharacter.GameName(c.Name) == game);
-        if (old != null && !MainWindow.Confirm($"« {old.Name} » existe déjà. Le remplacer par le nouveau ?")) return;
-        if (studio.State.Settings.Characters.Count(c => c.Id != old?.Id) >= NewCharactersTweak.Max)
+        var edited = _recolored == null ? null : studio.State.Characters.FirstOrDefault(c => c.Id == _recolored.Id);
+        var namesake = studio.State.Characters.FirstOrDefault(c => c.Id != edited?.Id && NewCharacter.GameName(c.Name) == game);
+        if (edited != null && namesake != null) { MainWindow.ShowInfo($"« {namesake.Name} » porte déjà ce nom. Choisissez-en un autre."); return; }
+        var old = edited ?? namesake;
+        if (old != null && edited == null && !MainWindow.Confirm($"« {old.Name} » existe déjà. Le remplacer par le nouveau ?")) return;
+        bool inGame = edited == null || studio.State.Settings.Characters.Any(c => c.Id == edited.Id);      // couleurs changées : il reste où il était
+        if (inGame && studio.State.Settings.Characters.Count(c => c.Id != old?.Id) >= NewCharactersTweak.Max)
         { MainWindow.ShowInfo($"Il y a déjà {NewCharactersTweak.Max} personnages en plus dans le jeu. Retirez-en un d'abord."); return; }
+        var save = new ColorSave { Outfit = outfit.Folder, Choices = _parts.Where(p => ColorMath.ToHex(p.Color) != ColorMath.ToHex(p.Zone.Average ?? p.Color)).Select(p => ColorChoice.Of(p.Zone, p.Color)).ToList() };
         if (outfit.IsPalette) outfit = b;
         var rules = AllRules();
         var c = new NewCharacter
         {
             Id = "p" + Guid.NewGuid().ToString("N")[..10], Name = _newName.Text.Trim(), Source = source.Character, Outfit = outfit.Folder,
             Health = _newHealth!.Value, Damage = _newDamage!.Value / 100, CanPickupWeapons = _newWeapons!.IsChecked == true,
+            HoldsWeapons = edited?.HoldsWeapons == true && edited.Source == source.Character,
         };
         // Tenue à palette : le nouveau personnage a ses propres images, déjà peintes aux couleurs de cette palette.
         var lut = _palette?.Recolor(rules);
         Func<RgbaImage, RgbaImage>? paint = lut == null ? null : i => CharacterPalette.Apply(i, lut);
         var pose = _basePose ?? _preview; var index = _index;
         var back = _parts.FirstOrDefault(p => ColorMath.ToHex(p.Color) != ColorMath.ToHex(p.Zone.Average ?? p.Color))?.Color;
-        int images = 0;
-        bool ok = await MainWindow.Instance.RunBusy($"Création de {c.Name}… (ses images sont préparées une à une)", p => Task.Run(() =>
+        int images = 0; var twins = TwinsOf(outfit); var (owner, shape) = (_owner, _shape);
+        bool ok = await MainWindow.Instance.RunBusy($"{(edited == null ? "Création" : "Nouvelles couleurs")} de {c.Name}… (ses images sont préparées une à une)", p => Task.Run(() =>
         {
             string dir = studio.CharacterDir(c.Id);
             try
             {
-                images = NewCharacterBuilder.ExportImages(studio.Game.DataDir, NewCharacterBuilder.Textures(studio.LoadBase(), c.Source, c.Outfit), dir, rules, p, paint);
+                images = NewCharacterBuilder.ExportImages(studio.Game.DataDir, NewCharacterBuilder.Textures(studio.LoadBase(), c.Source, c.Outfit), dir, rules, p, paint, twin: twins);
                 pose ??= CharacterLook.ReadImage(studio.Game.DataDir, CharacterLook.PreviewName(index, outfit.Folder)) ?? throw new InvalidDataException("Pose du personnage illisible.");
-                var painted = paint != null ? paint(pose) : rules.Count == 0 ? pose : CharacterLook.Recolor(pose, rules);
+                var painted = paint != null ? paint(pose) : rules.Count == 0 ? pose : shape != null ? CharacterLook.Recolor(pose, rules, owner, shape) : CharacterLook.Recolor(pose, rules);
                 double hue = back?.H ?? CharacterLook.DominantHues(painted).Select(h => h.Hue).FirstOrDefault(210);
                 NewCharacterBuilder.DrawGui(dir, painted, new Hsv(hue, 0.6, 0.75));
-                studio.AddCharacter(c, old?.Id);
+                save.Write(dir);
+                if (inGame) studio.AddCharacter(c, old?.Id);
+                else studio.ReplaceCharacters(new Dictionary<string, NewCharacter> { [edited!.Id] = c });
             }
             catch { try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { /* dossier occupé : sans conséquence */ } throw; }
         }), "🌟");
         if (!ok) return;
+        if (edited != null)
+        {
+            MainWindow.Instance.SetStatus($"{c.Name} a ses nouvelles couleurs 🎨");
+            MainWindow.ShowInfo($"« {c.Name} » a ses nouvelles couleurs 🎨\n\n{images} images préparées." + (inGame ? "" : "\n\nIl n'est pas dans le jeu : utilisez « Mettre dans le jeu » pour l'y ajouter."));
+            Refresh(); return;
+        }
         MainWindow.Instance.SetStatus($"{c.Name} rejoint la bagarre 🎉");
         MainWindow.ShowInfo($"« {c.Name} » est dans le jeu 🎉\n\n{images} images préparées.\n\nÀ la sélection du personnage, il est à droite de Shiva.");
         Refresh();
@@ -133,6 +189,7 @@ public sealed partial class CharactersPage
                 })));
             var look = Ui.Row(Ui.Button("🎬 Voir en mouvement", (_, _) => PreviewCreated(it)));
             if (PhotoSave.Exists(studio.CharacterDir(it.Id))) look.Children.Add(Ui.Button("🎨 Modifier les couleurs", async (_, _) => await EditColorsAsync(it)));
+            else look.Children.Add(Ui.Button("🎨 Modifier les couleurs", async (_, _) => await RecolorCreatedAsync(it)));
             if (Sor4.Core.ShareFile.CanShare(studio.CharacterDir(it.Id))) look.Children.Add(ShareBox.For(it));
             text.Children.Add(look);
             var weapons = new CheckBox { Content = "🗡️ Peut ramasser les armes", IsChecked = it.CanPickupWeapons, Margin = new Thickness(0, 4, 0, 0), Foreground = Brushes.White };

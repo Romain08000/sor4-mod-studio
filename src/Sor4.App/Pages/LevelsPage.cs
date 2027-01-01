@@ -32,6 +32,12 @@ public sealed partial class LevelsPage : UserControl, IRefreshable, IShotStep
             StartEdit(levels[v].Clone(), false);
             if (_edit?.Map is { } spec) return VisualLevelEditor.ShotAsync(spec, CurrentImage(spec), EnemyLabel, MainWindow.ShotDir);
         }
+        else if (action.StartsWith("ennemis-") && int.TryParse(action["ennemis-".Length..], out int en) && MainWindow.ShotDir != null
+                 && levels.Where(l => l.Map is { Arena: null, Stops.Count: > 2 }).ElementAtOrDefault(en) is { } lv)
+        {
+            StartEdit(lv.Clone(), false);
+            if (_edit?.Map is { } map) return VisualLevelEditor.ShotEnemiesAsync(map, CurrentImage(map), EnemyLabel, _kinds, MainWindow.ShotDir, lv.Name);
+        }
         else if (action.StartsWith("assistant-"))   // essai de l'assistant : niveau complet sur un décor prêt à l'emploi, enregistré
         {
             Assistant.Open(new Assistant.LevelWish("Essai assistant", Assistant.MapDecor, action["assistant-".Length..], "",

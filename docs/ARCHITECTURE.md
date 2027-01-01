@@ -182,6 +182,9 @@ SOR4ModStudio.sln
 - `ShareFile` (1.3.0) : archive `.sor4partage` (`partage.json`, `tetes/*.png` ou `niveaux/<id>.jpg`, PNG si l'image a de la transparence). Le fichier reçu n'est pas de confiance : identifiants et dossiers refaits, tailles d'image lues avant décodage, valeurs contrôlées, tout ou rien. `NewMapSpec.GameArt` dit si l'image vient des décors du jeu (null = inconnu, l'utilisateur confirme). Côté interface : `ShareBox` et `CharactersPage.Partage.cs`.
 - `CharacterCheck` (1.2.0) : compare chaque image peinte à celle du jeu (`Hole`, `Detached`, `Stain`). `Stain` ne vaut que pour le corps d'Axel, à la peau très saturée. `Reviewed` liste les images examinées à la main dont le petit reste est accepté : après un changement du dessin, les revoir.
 - `PhotoCharacter.Mend.cs` (1.2.0) : dernière passe sur le corps d'Axel ; rend la peau effacée en trop entre un poing et le corps, comble les trous de la veste, retire les restes de ruban.
+- `TwinImages` et `PartModel.ClassifyTwin` (1.7.0) : une tenue 2 à 4 reprend les parties du même dessin dans la tenue d'origine, trouvé par son nom ; rien sous 93 % de superposition. Sans dessin jumeau, `ClassifyBlack` cherche les pièces noircies.
+- `ColorSave` (1.7.0) : parties et couleurs choisies pour un personnage créé sans photo, relues par « Modifier les couleurs ».
+- `HeadBow` (1.7.0) : vue tête baissée tirée de la tête dessinée, contour inchangé. `DrawingRevision` 3.
 - `CharacterPreview` (1.1.0) : mouvements d'un corps, avec les images du personnage créé ; une pose tenue n'est dessinée qu'une fois.
 - `ModStudio.EnsureTexturesFree` (1.1.0) : contrôle avant toute écriture que les fichiers `textures*` sont libres.
 - `PhotoCharacter.Blaze.cs` : corps de Blaze. Rien n'est effacé, la tête est posée devant ses cheveux recolorés. Les ombres de la peau sont des points rouges : on classe sur la couleur moyenne. Les parties sombres loin de la tête et au contact du rouge sont des panneaux de bottes, pas la veste.
@@ -331,6 +334,8 @@ SOR4ModStudio.sln
 - `MapSpot.Kind` et `MapSpot.Item` : nuls = tirage de l'étape, `Item` vide = rien. Nuls par défaut, donc même fichier écrit qu'avant et `TweakEngineRevision` inchangée.
 - `NewMapSpec.StopsPlaced` : zones posées à la main. `Arrange` les garde si elles tiennent, sinon appelle `Spread` ; `Densify` n'ajoute alors pas d'étape de relais.
 - `Pages/VisualLevelEditor.Objets.cs` : liste « Ajouter », élément choisi, panneau de réglages.
+- `Pages/VisualLevelEditor.Ennemis.cs` (1.7.0) : ennemis d'une zone et copie d'un élément. Captures : `niveaux@ennemis-N`, `personnages@partage-survie`, `personnages@couleurs-TENUE`.
+- Partage d'une survie (1.7.0) : `ShareFile.ExportSurvival`, format 2 ; les fichiers sans survie restent au format 1.
 
 ## Import d'arènes (1.5.0)
 - `Levels/ArenaImport.cs`, sans écriture : `Sources` (fichiers et dossiers ; l'image d'une carte choisie avec son `niveau.json` n'est pas reprise), `BiomeFromName` (mots entiers, sans accents), `EmptiestBiome` (lieu rétro en dernier), `Fit` (partagé avec l'éditeur), `Read`, `Survival` (limite `MaxArenasPerBiome`, `ArenasOnly` si un lieu déborde).

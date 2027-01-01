@@ -46,9 +46,9 @@ public sealed partial class VisualLevelEditor : Window
     private double _grab;
     private bool _dragMoved;
 
-    public static bool Open(NewMapSpec spec, ref RgbaImage image, Func<string, string> label, string? title = null)
+    public static bool Open(NewMapSpec spec, ref RgbaImage image, Func<string, string> label, string? title = null, IReadOnlyList<EnemyKind>? kinds = null)
     {
-        var w = new VisualLevelEditor(spec, image, label);
+        var w = new VisualLevelEditor(spec, image, label) { _kinds = kinds }; w.SelectStop(w._selected);
         if (title != null) { w.Title = "SOR4 Mod Studio — " + title; w._ok.Content = "💾 Enregistrer"; }
         w.ShowDialog();
         if (w._validated) image = w._image;
@@ -256,6 +256,11 @@ public sealed partial class VisualLevelEditor : Window
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Z && Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && Keyboard.FocusedElement is not TextBox) { Undo(); e.Handled = true; }
+            if (Keyboard.Modifiers == ModifierKeys.Control && !_retouch && Keyboard.FocusedElement is not TextBox)
+            {
+                if (e.Key == Key.C && ItemPlace() != null && _item!.Value.Kind != DragKind.Light) { _copied = _item; e.Handled = true; }
+                if (e.Key == Key.V && _copied != null && _selected >= 0) { CopyItem(_copied.Value, new[] { _selected }); e.Handled = true; }
+            }
             if (e.Key == Key.Delete && !_retouch && _item != null && Keyboard.FocusedElement is not TextBox) { RemoveItem(); e.Handled = true; }
         };
         Closing += (_, e) =>
@@ -532,11 +537,8 @@ public sealed partial class VisualLevelEditor : Window
         else
         {
             _side.Children.Add(Ui.Text($"⚔️ Étape {i + 1}", 16, FontWeights.Bold));
-            var enemies = Ui.Muted(EnemyList(st).Length > 0 ? EnemyList(st) : "Aucun ennemi.");
-            enemies.TextWrapping = TextWrapping.Wrap;
             _side.Children.Add(Ui.Text($"👥 {st.Total} ennemi(s)", 13, FontWeights.SemiBold));
-            _side.Children.Add(enemies);
-            _side.Children.Add(Ui.Muted("Les ennemis et leur rythme se règlent dans la page « Niveaux », carte « Étapes »."));
+            EnemyPanel(st);
             _side.Children.Add(Counter("📦 Objets cassables", st.Crates, 0, NewMapBuilder.MaxCrates, v => st.Crates = v));
         }
         _side.Children.Add(Counter("🔪 Objets au sol", st.GroundItems, 0, MapEffects.MaxGroundItems, v => st.GroundItems = v));
@@ -780,7 +782,7 @@ public sealed partial class VisualLevelEditor : Window
     {
         _target.Stops = _s.Stops.Select(st => st.Clone()).ToList();
         _target.Lights = _s.Lights.Select(l => l.Clone()).ToList();
-        _target.StopsPlaced = _s.StopsPlaced;
+        _target.StopsPlaced = _s.StopsPlaced; _target.FinalBoss = _s.FinalBoss;
         _target.FloorBottomPx = _s.FloorBottomPx; _target.FloorTopPx = _s.FloorTopPx;
     }
 }

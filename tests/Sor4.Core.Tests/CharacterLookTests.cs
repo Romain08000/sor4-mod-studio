@@ -29,7 +29,8 @@ public class CharacterLookTests
         foreach (var n in new[] { Base + "/axel_anim0000", Base + "/axel_anim0002", Base + "/ultra/ultra_axel_0099",
                                   Base + "_b/axel_anim0000", "animatedsprites/sor4/playables/sprsor4shivaultra/x",
                                   "animatedsprites/sor4/playables/sprsor4estel_playable_a/e0", "animatedsprites/sor3/playables/sprsor3shiva_jp/s0",
-                                  "animatedsprites/sor4/enemies/sprgalsia/g0", "gui/hud/hud_axel" })
+                                  "animatedsprites/sor4/enemies/sprgalsia/g0", "gui/hud/hud_axel",
+                                  "animatedsprites/mes_personnages/p0123456789/sor4/playables/sprsor4axel/axel_anim0000" })   // personnage créé : pas une tenue
         {
             byte[] tex = TextureCodec.Deflate(TextureCodec.BuildXnb(TextureCodec.Premultiply(Frame())));
             t.Entries.Add(new TextureEntry(n, data.Position, tex.Length));
