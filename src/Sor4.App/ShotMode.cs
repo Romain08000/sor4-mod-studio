@@ -69,7 +69,7 @@ public partial class MainWindow
             try
             {
                 var parts = raw.Split('@', 2);
-                string name = raw.Replace('@', '_').Replace(':', '-');
+                string name = raw.Replace('@', '_').Replace(':', '-').Replace('\\', '-').Replace('/', '-');
                 var tp = parts[0].Split(':', 2);
                 string tag = tp[0];
                 if (!_factories.ContainsKey(tag)) { Services.Log("Capture : page inconnue " + tag); continue; }

@@ -1,3 +1,4 @@
+using Sor4.Core.Levels;
 using Sor4.Core.Update;
 using System.IO;
 using System.Windows;
@@ -289,6 +290,13 @@ public partial class MainWindow : Window
     {
         if (e.Data.GetData(DataFormats.FileDrop) is not string[] files) return;
         if (files.FirstOrDefault(f => f.EndsWith(Sor4.Core.ShareFile.Extension, StringComparison.OrdinalIgnoreCase)) is { } shared) { await ShareBox.OpenAsync(shared); return; }
+        // Page Survie : images, cartes ou dossiers déposés = arènes à importer.
+        if (Services.Studio != null && PageHost.Content is SurvivalPage survival && ArenaImport.Sources(files).Count > 0)
+        {
+            try { await survival.ImportArenasAsync(files); }
+            catch (Exception ex) { Services.Log("Arènes déposées : " + ex); ShowWarning("Import impossible 😕\n\n" + ex.Message); }
+            return;
+        }
         var archives = files.Where(ModLibrary.IsSupportedArchive).ToList();
         if (archives.Count == 0)
         {

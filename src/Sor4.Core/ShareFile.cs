@@ -193,7 +193,7 @@ public static class ShareFile
         return new ShareReport(pack.Levels, pack.Story);
     });
 
-    private static void Check(CustomLevel lv, Bigfile bf)
+    internal static void Check(CustomLevel lv, Bigfile bf)
     {
         bool Exists(string p) => bf.Find(LevelBuilder.CharacterType, p) != null;
         if (lv.Id.Length is 0 or > 40 || !lv.Id.All(char.IsAsciiLetterOrDigit)) throw new InvalidDataException("Identifiant de niveau illisible.");

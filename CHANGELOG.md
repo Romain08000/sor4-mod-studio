@@ -5,6 +5,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [1.5.0] - 2027-01-01
+
+### Ajouté
+- 📥 **Importer des arènes de Survie, une ou plusieurs à la fois** (page Survie, carte Mes arènes) : des images, ou des cartes avec leurs réglages (`niveau.json` et son image). Le lieu se choisit, ou se déduit du nom du fichier ; sinon les arènes sont réparties dans les lieux les moins remplis.
+- 🗺️ **Un niveau peut devenir une arène** : le milieu de son décor et son sol sont gardés, sans ses étapes ni ses ennemis.
+- 🔥 À la fin de l'import, le logiciel propose une survie qui joue les arènes importées.
+- 🖱️ Page Survie ouverte, des images ou un dossier peuvent aussi être déposés sur la fenêtre.
+
 ## [1.4.0] - 2027-01-01
 
 ### Ajouté

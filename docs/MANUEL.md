@@ -520,6 +520,16 @@ Une arène est une **carte neuve** de la taille d'un écran, ajoutée à un lieu
 - **🎲 Arène au hasard** : le logiciel tire un lieu qui a encore de la place, une de ses scènes, l'ambiance qui va avec et des objets au sol ; l'IA peint l'image, puis l'éditeur s'ouvre avec tout rempli. Vous pouvez encore changer ce que vous voulez, puis **💾 Enregistrer**. Sans IA d'images, l'éditeur s'ouvre quand même, il reste à choisir l'image.
 - **🎲 Une arène par lieu** : une arène au hasard dans chaque lieu qui a encore de la place (7 au plus), peintes et enregistrées d'un coup (environ une demi-minute par arène avec une IA rapide). Chaque arène est enregistrée dès qu'elle est prête : si l'IA échoue pour un lieu, les autres sont gardées et le lieu en échec est signalé. Le logiciel crée ensuite la survie **« 🎲 Une arène par lieu »**, qui les joue toutes en plus des arènes du jeu, et propose de l'utiliser.
 
+**📥 Importer des arènes** (carte 🗺️ Mes arènes) :
+1. Choisissez une ou plusieurs images (Ctrl ou Maj + clic), ou le fichier `niveau.json` d'une carte, avec son image dans le même dossier. Vos fichiers ne sont pas modifiés.
+2. Choisissez le lieu de la Survie. En **🎲 Automatique**, une arène déjà réglée garde son lieu ; sinon le nom du fichier décide (« usine 2.png » va à l'usine) ; sinon l'arène va dans le lieu le moins rempli.
+3. Le logiciel affiche ce qui a été importé, adapté ou refusé, puis propose une survie qui joue ces arènes.
+
+- Une **image seule** est mise à la taille d'une arène : le milieu est gardé, le sol en bas reste.
+- Une **arène** garde ses pièges, ses objets et ses éléments posés. Si son image n'a pas la bonne taille, elle est recadrée et les flammes sont retirées.
+- Un **niveau** devient une arène : milieu de son décor et sol gardés, sans ses étapes ni ses ennemis.
+- Page Survie ouverte, vous pouvez aussi **déposer** les images ou un dossier sur la fenêtre.
+
 Pour jouer vos arènes dans une vraie survie : **📚 Mes survies ➜ ✏️ Modifier**, partie **🗺️ Mes arènes jouées dans cette survie**. Cochez les arènes ; elles s'ajoutent à celles du jeu (tirées au hasard), ou les remplacent dans leur lieu si vous cochez **« ne jouer que mes arènes »**.
 
 Nombre d'arènes : le jeu joue d'abord le dojo, puis 4 niveaux de suite dans chaque lieu ; une arène seule dans son lieu y est donc rejouée. **8 arènes au plus par lieu**, celles du jeu comprises (8, c'est la plus longue liste du jeu, au lieu rétro ; au-delà rien n'a été vérifié). Quand un lieu est plein, ses autres cases sont grisées (🔒 « Lieu complet ») ; en décochant « ne jouer que mes arènes », les arènes en trop sont décochées.

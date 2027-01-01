@@ -325,6 +325,11 @@ SOR4ModStudio.sln
 - 0.3.4 : `MapPlaces` relie un lieu (`NewMapSpec.Place`, sinon mots de la description) à ses dessins embarqués (`Levels/Decors/*.png`) et à ses `DestroyableObjectData`. `MapSupports.Paint` peint les lance-flammes dans la carte : bouche (`Mouths`) à `JetAbove` = 52 px au-dessus du point du danger ; la buse du jeu n'est plus posée. `CrateFor` choisit l'objet, sauf `MapStop.CrateChosen`. `TweakEngineRevision` 37.
 - Mode capture : dessin forcé sans écran (`App.DrawWithoutDisplay`), sinon les images sont vides quand la session Windows est en arrière-plan.
 
+## Import d'arènes (1.5.0)
+- `Levels/ArenaImport.cs`, sans écriture : `Sources` (fichiers et dossiers ; l'image d'une carte choisie avec son `niveau.json` n'est pas reprise), `BiomeFromName` (mots entiers, sans accents), `EmptiestBiome` (lieu rétro en dernier), `Fit` (partagé avec l'éditeur), `Read`, `Survival` (limite `MaxArenasPerBiome`, `ArenasOnly` si un lieu déborde).
+- Une carte lue est contrôlée par `ShareFile.Check`, comme un partage, et reçoit un nouvel identifiant.
+- `Pages/SurvivalPage.Import.cs` : bouton, dépôt (`MainWindow.OnDrop`, page Survie seulement), enregistrement arène par arène. Capture : `survie@importe-DOSSIER`.
+
 ## « Reprendre ? » en Survie (1.4.0)
 - `SurvivalResumeEngine` (Core) : avec `Ask`, aucune vie n'est donnée d'avance. À la mort d'un joueur sans vie, il attend `AskDelayFrames` (45 images ; la fin de partie arrive vers 215), fige le jeu, pose la question, puis écrit 1 vie dans toutes les copies de la partie si la réponse est oui. Le jeu dépense lui-même cette vie pour faire revenir le personnage.
 - `WindowsGameFreezer` : `NtCreateProcessStateChange` (Windows 11), dont l'objet relance le jeu si le logiciel s'arrête brusquement ; sinon `NtSuspendProcess`, relancé à la fermeture normale. Si le gel ou la fenêtre échoue, le retour est automatique.
